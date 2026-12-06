@@ -61,6 +61,9 @@ footer{display:flex;justify-content:space-between;gap:12px;color:#747d98;font-si
 .detail-profile p{margin:0;color:#aeb6ce;font-size:12px}
 .detail-action{width:100%;margin-top:14px;padding:12px;border:1px solid #596486;border-radius:10px;background:#303b59;color:#fff;cursor:pointer}
 </style>
+<style>
+.party-page{display:none;max-width:1180px;margin:0 auto;padding:26px 28px 40px;color:#f1f2fb;min-height:70vh}.party-page.visible{display:block;position:relative;z-index:23}.party-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0 28px}.party-slot{min-height:190px;border:1px dashed #59627c;border-radius:14px;background:#1a2030;color:#aeb6ce;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;cursor:pointer}.party-slot.filled{border-style:solid;border-color:#69749b;background:#242c40;color:#f1f2fb}.party-slot img{width:100%;height:130px;object-fit:contain}.party-slot b{font-size:13px}.party-help{font-size:11px;color:#aeb6ce;margin-left:10px}.party-characters{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px}.party-character{border:1px solid #39445f;border-radius:12px;background:#20283a;color:#edf0ff;padding:8px;cursor:pointer;text-align:center;min-width:0}.party-character.selected{border-color:#b9a5ff;background:#302b48}.party-character img{width:100%;height:115px;object-fit:contain;display:block}.party-character b{display:block;font-size:12px;margin-top:6px}.party-character small{display:block;color:#aeb6ce;font-size:10px;margin-top:3px}.party-character:disabled{opacity:.45;cursor:default}@media(max-width:650px){.party-page{padding:20px 14px}.party-slots{grid-template-columns:repeat(2,minmax(0,1fr))}.party-slot{min-height:160px}.party-slot img{height:105px}.party-help{display:block;margin:6px 0 0}}
+</style>
 </head>
 <body>
 
@@ -94,7 +97,7 @@ footer{display:flex;justify-content:space-between;gap:12px;color:#747d98;font-si
 <div class="shell">
 <header>
   <div class="brand">Etoile<small>HOME</small></div>
-  <div class="top-right"><div class="resource">✧ 星石 <b>120</b></div><div class="resource">◈ コイン <b>4,500</b></div><div class="resource">Lv. 12</div></div>
+  <div class="top-right"><div class="resource">✧ 星石 <b id="starStoneCount">120</b></div><div class="resource">◈ コイン <b id="coinCount">4,500</b></div><div class="resource">Lv. 12</div></div>
 </header>
 <section class="hero">
   <svg class="hero-art" viewBox="0 0 520 330" role="img" aria-label="月明かりに照らされた遠くの城">
@@ -120,8 +123,8 @@ footer{display:flex;justify-content:space-between;gap:12px;color:#747d98;font-si
     <div class="quick">
       <button class="tile" onclick="openSummon()"><span class="ico">✧</span><strong>召喚</strong><span>好きな仲間を選んで迎える</span></button>
       <button class="tile" onclick="openRoster()"><span class="ico">♙</span><strong>キャラクター</strong><span>仲間の確認・強化</span></button>
-      <button class="tile" onclick="toast('編成画面は準備中です')"><span class="ico">◇</span><strong>パーティ編成</strong><span>出撃メンバーを選ぶ</span></button>
-      <button class="tile" onclick="toast('クエスト画面は準備中です')"><span class="ico">⚔</span><strong>クエスト</strong><span>バトルに挑戦する</span></button>
+      <button class="tile" onclick="openParty()"><span class="ico">◇</span><strong>パーティ編成</strong><span>出撃メンバーを選ぶ</span></button>
+      <button class="tile" onclick="openBattle()"><span class="ico">⚔</span><strong>バトル</strong><span>パーティで敵に挑戦する</span></button>
       <button class="tile" onclick="toast('ショップは準備中です')"><span class="ico">▧</span><strong>ショップ</strong><span>アイテムを交換</span></button>
       <button class="tile" onclick="toast('設定画面は準備中です')"><span class="ico">⚙</span><strong>設定</strong><span>ゲーム環境を変更</span></button>
     </div>
@@ -158,6 +161,12 @@ footer{display:flex;justify-content:space-between;gap:12px;color:#747d98;font-si
   <div class="summon-grid" id="summonGrid"></div>
   <div class="summon-bottom"><div id="summonHint" class="summon-hint">キャラクターを選択してください。</div><button class="summon-confirm" id="summonConfirm" onclick="confirmSummon()" disabled>この子を召喚する</button></div>
 </section>
+<section class="party-page" id="partyPage" aria-label="パーティ編成">
+  <div class="roster-top"><button class="back-button" onclick="closeParty()">← ホームへ戻る</button><div class="roster-title-wrap"><div class="roster-eyebrow">PARTY FORMATION</div><h1>パーティ編成</h1><p>所持している仲間から4人まで選べます。</p></div><div class="roster-count"><strong id="partyCount">0</strong><span> / 4 人</span></div></div>
+  <div class="party-slots" id="partySlots"></div>
+  <div class="roster-toolbar"><div class="roster-sort">所持キャラクター <span class="party-help">キャラクターを選ぶと編成、編成済みを押すと解除できます。</span></div></div>
+  <div class="party-characters" id="partyCharacters"></div>
+</section>
 <section class="roster-page" id="rosterPage">
   <div class="roster-top">
     <button class="back-button" onclick="closeRoster()">← ホームへ戻る</button>
@@ -192,6 +201,27 @@ footer{display:flex;justify-content:space-between;gap:12px;color:#747d98;font-si
 .detail-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:16px}.detail-stats div{background:#141a29;border:1px solid #303951;border-radius:8px;padding:9px 4px}.detail-stats span{display:block;font-size:9px;color:#8f9ab6;letter-spacing:.1em}.detail-stats b{display:block;font-size:15px;margin-top:4px}.detail-note{font-size:11px;line-height:1.8;color:#b4bdd2;text-align:left;margin:15px 2px}.detail-button{width:100%;border:1px solid #b8b6e6;border-radius:9px;padding:10px;background:#bdbbea;color:#24283e;font-weight:700;font-size:12px}
 @media(max-width:800px){.roster-content{grid-template-columns:1fr}.character-detail{position:static}}@media(max-width:520px){.roster-page{padding:18px 14px 30px}.roster-top{gap:10px;flex-wrap:wrap}.roster-title-wrap{order:3;flex-basis:100%}.roster-count{margin-left:auto}.character-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.portrait{height:120px}.roster-toolbar{align-items:flex-start;flex-direction:column}}
 </style>
+
+
+<style>
+.battle-enemy-select{display:flex;align-items:center;justify-content:center;gap:10px;margin:18px 0 0;color:#e5e7f5;font-weight:700}.battle-enemy-select select{background:#20283a;color:#f1f2fb;border:1px solid #58627d;border-radius:8px;padding:10px 14px;font:inherit;max-width:100%}
+.battle-page{display:none;max-width:1000px;margin:0 auto;padding:26px 28px 42px;color:#f1f2fb;min-height:70vh}.battle-page.visible{display:block;position:relative;z-index:24}
+.battle-arena{margin:22px 0;padding:24px;border:1px solid #414b68;border-radius:16px;background:radial-gradient(ellipse at 50% 70%,#34405a,#1a2030 70%);display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;min-height:250px}
+.battle-side{text-align:center}.battle-avatar{font-size:76px;line-height:1.2}.battle-side h2{font-size:18px;margin:8px}.battle-hp{height:10px;border-radius:20px;background:#111827;overflow:hidden;margin:8px auto;max-width:260px}.battle-hp i{display:block;height:100%;background:#79c99b;transition:width .2s}.battle-side.enemy .battle-hp i{background:#e7838c}.battle-numbers{font-size:12px;color:#c3cbe0}
+.battle-team{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}.battle-member{background:#20283a;border:1px solid #39445f;border-radius:10px;padding:8px;text-align:center;min-width:0}.battle-member img{height:86px;width:100%;object-fit:contain}.battle-member b{display:block;font-size:12px}.battle-member small{font-size:10px;color:#b8c2d8}.battle-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:18px 0}.battle-actions button{border:1px solid #c5c3f2;border-radius:9px;padding:12px 22px;background:#c5c3f2;color:#24283e;font-weight:700;cursor:pointer}.battle-actions button.secondary{background:#222a3d;color:#e5e7f5;border-color:#58627d}.battle-log{min-height:54px;padding:14px;border:1px solid #39445f;border-radius:10px;background:#171d2c;color:#cbd2e5;font-size:13px;text-align:center}.battle-result{font-size:18px;font-weight:700;color:#e8e4ff;margin:12px;text-align:center}
+@media(max-width:600px){.battle-page{padding:18px 14px}.battle-arena{padding:14px;min-height:210px}.battle-avatar{font-size:54px}.battle-team{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="battle-page" id="battlePage" aria-label="バトル">
+ <div class="roster-top"><button class="back-button" onclick="closeBattle()">← ホームへ戻る</button><div class="roster-title-wrap"><div class="roster-eyebrow">BATTLE</div><h1>星影の草原</h1><p>パーティで敵に挑もう！</p></div></div>
+ <div class="battle-enemy-select"><label for="battleEnemySelect">挑戦する敵：</label><select id="battleEnemySelect" onchange="changeBattleEnemy(this.value)"><option value="wolf">🐺 迷いの魔狼</option><option value="slime">🟢 森のスライム</option><option value="goblin">👺 はぐれゴブリン</option><option value="skeleton">💀 古代のスケルトン</option><option value="golem">🗿 岩山のゴーレム</option><option value="dragon">🐉 暴走竜ヴォルガ</option></select></div>
+ <div class="battle-arena">
+  <div class="battle-side"><div class="battle-avatar">⚔️</div><h2>あなたのパーティ</h2><div class="battle-hp"><i id="partyHpBar" style="width:100%"></i></div><div class="battle-numbers" id="partyHpText">HP 400 / 400</div></div>
+  <div class="battle-side enemy"><div class="battle-avatar" id="battleEnemyAvatar">🐺</div><h2 id="battleEnemyName">迷いの魔狼</h2><div class="battle-hp"><i id="enemyHpBar" style="width:100%"></i></div><div class="battle-numbers" id="enemyHpText">HP 300 / 300</div></div>
+ </div>
+ <div class="roster-toolbar"><div class="roster-sort">出撃メンバー</div></div><div class="battle-team" id="battleTeam"></div>
+ <div class="battle-actions"><button id="battleAttack" onclick="battleAttack()">⚔ 攻撃</button><button class="secondary" id="battleGuard" onclick="battleGuard()">🛡 防御</button><button class="secondary" id="battleRestart" onclick="startBattle()">↻ もう一度</button></div>
+ <div class="battle-result" id="battleResult"></div><div class="battle-log" id="battleLog">攻撃か防御を選んでバトル開始！</div>
+</section>
 
 <div class="toast" id="toast"></div>
 <script>
@@ -312,8 +342,67 @@ function confirmSummon(){
   toast(c.name+' が仲間になりました！');
   selectedSummonIndex=-1;renderSummon();
 }
+
+const partyStorageKey='etoile_party_v1';
+function getPartyNames(){try{const v=JSON.parse(localStorage.getItem(partyStorageKey)||'[]');return Array.isArray(v)?v.filter((n,i,a)=>a.indexOf(n)===i).slice(0,4):[]}catch(e){return []}}
+function savePartyNames(names){try{localStorage.setItem(partyStorageKey,JSON.stringify(names))}catch(e){}}
+function openParty(){document.querySelector('.shell').classList.remove('entered');document.getElementById('rosterPage').classList.remove('visible');document.getElementById('summonPage').classList.remove('visible');document.getElementById('partyPage').classList.add('visible');renderParty();window.scrollTo(0,0)}
+function closeParty(){document.getElementById('partyPage').classList.remove('visible');document.querySelector('.shell').classList.add('entered');window.scrollTo(0,0)}
+function togglePartyCharacter(name){let names=getPartyNames();if(names.includes(name)){names=names.filter(n=>n!==name)}else{if(names.length>=4){toast('パーティは4人までです');return}names.push(name)}savePartyNames(names);renderParty()}
+function renderParty(){const names=getPartyNames();const slots=document.getElementById('partySlots');slots.innerHTML='';for(let i=0;i<4;i++){const name=names[i];const c=name?rosterCharacters.find(x=>x.name===name):null;const b=document.createElement('button');b.type='button';b.className='party-slot'+(c?' filled':'');if(c){const im=document.createElement('img');im.src=c.image;im.alt=c.name;b.appendChild(im);const label=document.createElement('b');label.textContent=c.name;b.appendChild(label);const lv=document.createElement('small');lv.textContent=levelLabel(c.name);b.appendChild(lv);b.title='クリックして編成解除';b.addEventListener('click',()=>togglePartyCharacter(c.name))}else{const plus=document.createElement('span');plus.textContent='＋';plus.style.fontSize='28px';b.appendChild(plus);const label=document.createElement('b');label.textContent='メンバー '+(i+1);b.appendChild(label);const small=document.createElement('small');small.textContent='空き枠';b.appendChild(small);b.disabled=true}slots.appendChild(b)}document.getElementById('partyCount').textContent=names.length;const grid=document.getElementById('partyCharacters');grid.innerHTML='';rosterCharacters.forEach(c=>{const selected=names.includes(c.name);const b=document.createElement('button');b.type='button';b.className='party-character'+(selected?' selected':'');b.disabled=!selected&&names.length>=4;b.addEventListener('click',()=>togglePartyCharacter(c.name));const im=document.createElement('img');im.src=c.image;im.alt=c.name;b.appendChild(im);const label=document.createElement('b');label.textContent=c.name;b.appendChild(label);const small=document.createElement('small');small.textContent=levelLabel(c.name)+' · '+(selected?'編成中':'タップして編成');b.appendChild(small);grid.appendChild(b)})}
+
+
+const battleEnemies={
+ wolf:{name:'迷いの魔狼',emoji:'🐺',hp:300,damage:30},
+ slime:{name:'森のスライム',emoji:'🟢',hp:180,damage:16},
+ goblin:{name:'はぐれゴブリン',emoji:'👺',hp:260,damage:24},
+ skeleton:{name:'古代のスケルトン',emoji:'💀',hp:340,damage:32},
+ golem:{name:'岩山のゴーレム',emoji:'🗿',hp:520,damage:38},
+ dragon:{name:'暴走竜ヴォルガ',emoji:'🐉',hp:700,damage:48}
+};
+let currentBattleEnemy='wolf';
+const characterProgressKey='etoileCharacterProgress';
+let characterProgress={};
+try{characterProgress=JSON.parse(localStorage.getItem(characterProgressKey)||'{}')||{}}catch(e){characterProgress={}}
+function getCharacterProgress(name){const v=characterProgress[name]||{};return {level:Math.max(1,Number(v.level)||1),exp:Math.max(0,Number(v.exp)||0)}}
+function expToNextLevel(level){return level*100}
+function saveCharacterProgress(){localStorage.setItem(characterProgressKey,JSON.stringify(characterProgress))}
+function grantPartyExp(amount){const names=getPartyNames();const ups=[];names.forEach(name=>{const p=getCharacterProgress(name);if(p.level>=50)return;p.exp+=amount;while(p.level<50&&p.exp>=expToNextLevel(p.level)){p.exp-=expToNextLevel(p.level);p.level++;ups.push(name+' Lv.'+p.level)}characterProgress[name]=p});saveCharacterProgress();return ups}
+function getPartyLevelBonus(){return getPartyNames().reduce((sum,name)=>sum+getCharacterProgress(name).level-1,0)}
+function levelLabel(name){const p=getCharacterProgress(name);return 'Lv.'+p.level+' · EXP '+p.exp+'/'+(p.level>=50?'MAX':expToNextLevel(p.level))}
+
+const battleRewards={wolf:{coins:100,stones:2},slime:{coins:50,stones:1},goblin:{coins:80,stones:1},skeleton:{coins:130,stones:2},golem:{coins:220,stones:3},dragon:{coins:400,stones:5}};
+let battleCoins=Number(localStorage.getItem('etoileBattleCoins')||4500);
+let battleStones=Number(localStorage.getItem('etoileBattleStones')||120);
+function updateBattleResources(){document.getElementById('coinCount').textContent=battleCoins.toLocaleString('ja-JP');document.getElementById('starStoneCount').textContent=battleStones.toLocaleString('ja-JP');}
+function awardBattleReward(){const reward=battleRewards[currentBattleEnemy]||battleRewards.wolf;battleCoins+=reward.coins;battleStones+=reward.stones;localStorage.setItem('etoileBattleCoins',String(battleCoins));localStorage.setItem('etoileBattleStones',String(battleStones));updateBattleResources();const gained=grantPartyExp(50);const ups=gained.length?' レベルアップ：'+gained.join('、')+'！':'';document.getElementById('battleResult').textContent='勝利！！ 🎉';document.getElementById('battleLog').textContent=getBattleEnemy().name+'を倒した！ 報酬：コイン '+reward.coins+'枚・星石 '+reward.stones+'個・EXP 50'+ups;}
+
+let battlePartyHp=400, battleEnemyHp=300, battleGuarding=false, battleFinished=false;
+function getBattleEnemy(){return battleEnemies[currentBattleEnemy]||battleEnemies.wolf}
+function changeBattleEnemy(key){if(!battleEnemies[key])return;currentBattleEnemy=key;document.getElementById('battleEnemyAvatar').textContent=getBattleEnemy().emoji;document.getElementById('battleEnemyName').textContent=getBattleEnemy().name;startBattle()}
+function openBattle(){
+ document.querySelector('.shell').classList.remove('entered');
+ ['rosterPage','summonPage','partyPage'].forEach(id=>document.getElementById(id).classList.remove('visible'));
+ document.getElementById('battlePage').classList.add('visible');
+ const names=getPartyNames();
+ const team=document.getElementById('battleTeam');team.innerHTML='';
+ names.forEach(name=>{const c=rosterCharacters.find(x=>x.name===name);if(!c)return;const card=document.createElement('div');card.className='battle-member';const img=document.createElement('img');img.src=c.image;img.alt=c.name;const b=document.createElement('b');b.textContent=c.name;const sm=document.createElement('small');sm.textContent=levelLabel(name)+' · 出撃中';card.append(img,b,sm);team.appendChild(card)});
+ if(!names.length){document.getElementById('battleLog').textContent='先にパーティ編成で仲間を1人以上選んでね！';document.getElementById('battleAttack').disabled=true;document.getElementById('battleGuard').disabled=true;}
+ else {document.getElementById('battleAttack').disabled=false;document.getElementById('battleGuard').disabled=false;startBattle();}
+ window.scrollTo(0,0);
+}
+function closeBattle(){document.getElementById('battlePage').classList.remove('visible');document.querySelector('.shell').classList.add('entered');window.scrollTo(0,0)}
+function startBattle(){battlePartyHp=400;battleEnemyHp=getBattleEnemy().hp;battleGuarding=false;battleFinished=false;document.getElementById('battleResult').textContent='';document.getElementById('battleLog').textContent=getBattleEnemy().name+'が現れた！攻撃か防御を選ぼう。';document.getElementById('battleAttack').disabled=getPartyNames().length===0;document.getElementById('battleGuard').disabled=getPartyNames().length===0;updateBattleBars()}
+function updateBattleBars(){const enemy=getBattleEnemy();document.getElementById('partyHpBar').style.width=Math.max(0,battlePartyHp/400*100)+'%';document.getElementById('enemyHpBar').style.width=Math.max(0,battleEnemyHp/enemy.hp*100)+'%';document.getElementById('partyHpText').textContent='HP '+battlePartyHp+' / 400';document.getElementById('enemyHpText').textContent='HP '+battleEnemyHp+' / '+enemy.hp}
+function enemyTurn(){if(battleEnemyHp<=0){finishBattle(true);return}const enemy=getBattleEnemy();const damage=battleGuarding?Math.max(5,Math.floor(enemy.damage*0.4)):enemy.damage;battlePartyHp=Math.max(0,battlePartyHp-damage);battleGuarding=false;document.getElementById('battleLog').textContent=enemy.name+'の攻撃！ パーティに'+damage+'ダメージ！';updateBattleBars();if(battlePartyHp<=0)finishBattle(false)}
+function battleAttack(){if(battleFinished||!getPartyNames().length)return;const damage=Math.min(110,45+getPartyNames().length*7+getPartyLevelBonus()*3);battleEnemyHp=Math.max(0,battleEnemyHp-damage);updateBattleBars();if(battleEnemyHp<=0){document.getElementById('battleLog').textContent='パーティの攻撃！ '+damage+'ダメージ！';finishBattle(true);return}document.getElementById('battleLog').textContent='パーティの攻撃！ '+damage+'ダメージ！';enemyTurn()}
+function battleGuard(){if(battleFinished||!getPartyNames().length)return;battleGuarding=true;document.getElementById('battleLog').textContent='パーティは身を守っている！';enemyTurn()}
+function finishBattle(win){battleFinished=true;if(win){awardBattleReward()}else{document.getElementById('battleResult').textContent='敗北…';document.getElementById('battleLog').textContent='パーティのHPがなくなった。もう一度挑戦してみよう。'}document.getElementById('battleAttack').disabled=true;document.getElementById('battleGuard').disabled=true}
+
 restoreSummonedToRoster();
 
+
+updateBattleResources();
 </script>
 </body>
 </html>
