@@ -124,6 +124,7 @@ footer{display:flex;justify-content:space-between;gap:12px;color:#747d98;font-si
       <button class="tile" onclick="openSummon()"><span class="ico">✧</span><strong>召喚</strong><span>好きな仲間を選んで迎える</span></button>
       <button class="tile" onclick="openRoster()"><span class="ico">♙</span><strong>キャラクター</strong><span>仲間の確認・強化</span></button>
       <button class="tile" onclick="openParty()"><span class="ico">◇</span><strong>パーティ編成</strong><span>出撃メンバーを選ぶ</span></button>
+      <button class="tile" onclick="openAdventure()"><span class="ico">🗺️</span><strong>冒険</strong><span>エリアを選んでステージ攻略</span></button>
       <button class="tile" onclick="openBattle()"><span class="ico">⚔</span><strong>バトル</strong><span>パーティで敵に挑戦する</span></button>
       <button class="tile" onclick="openQuests()"><span class="ico">📜</span><strong>クエスト</strong><span>依頼を達成して報酬を受け取る</span></button>
       <button class="tile" onclick="toast('ショップは準備中です')"><span class="ico">▧</span><strong>ショップ</strong><span>アイテムを交換</span></button>
@@ -224,6 +225,55 @@ footer{display:flex;justify-content:space-between;gap:12px;color:#747d98;font-si
  <div class="battle-result" id="battleResult"></div><div class="battle-log" id="battleLog">攻撃か防御を選んでバトル開始！</div>
 </section>
 
+<style>
+.adventure-page{display:none;max-width:1080px;margin:0 auto;padding:26px 28px 42px;color:#f1f2fb;min-height:70vh}
+.adventure-page.visible{display:block;position:relative;z-index:25}
+.adventure-intro{margin:18px 0 22px;padding:20px;border:1px solid #454f70;border-radius:16px;background:linear-gradient(120deg,#252d46,#1a2031);display:flex;align-items:center;gap:16px}
+.adventure-intro .map-ico{font-size:42px}.adventure-intro h2{font-size:17px;margin:0 0 5px}.adventure-intro p{font-size:12px;color:#b8c2d8;margin:0;line-height:1.7}
+.area-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.area-card{position:relative;text-align:left;min-height:190px;padding:18px;border:1px solid #485473;border-radius:16px;background:linear-gradient(145deg,#29334d,#1a2030);color:#f1f2fb;overflow:hidden}.area-card:after{content:attr(data-symbol);position:absolute;right:12px;bottom:-20px;font-size:92px;opacity:.13}.area-card h3{font-size:16px;margin:0 0 6px}.area-card p{font-size:11px;color:#b8c2d8;line-height:1.7;margin:0 0 16px;max-width:85%}.area-card .area-meta{font-size:11px;color:#e8d8a8}.area-card.locked{filter:grayscale(.7);opacity:.48;cursor:not-allowed}.area-card:not(.locked):hover{border-color:#aaa5e8;transform:translateY(-2px)}
+.stage-panel{margin-top:22px;padding:18px;border:1px solid #39445f;border-radius:16px;background:#1b2233}.stage-panel h2{font-size:16px;margin:0}.stage-panel .stage-desc{font-size:11px;color:#aeb6ce;margin:6px 0 16px}.stage-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.stage-card{padding:14px;border:1px solid #46516f;border-radius:12px;background:#252d42;text-align:left;color:#f1f2fb}.stage-card h3{font-size:13px;margin:0 0 7px}.stage-card p{font-size:11px;color:#b8c2d8;margin:0 0 10px}.stage-card small{font-size:10px;color:#e8d8a8}.stage-card:disabled{opacity:.4;cursor:not-allowed}.stage-card:not(:disabled):hover{border-color:#bcb7f2;background:#303953}.adventure-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;color:#aeb6ce;font-size:11px}
+@media(max-width:700px){.adventure-page{padding:18px 14px}.area-grid{grid-template-columns:1fr}.area-card{min-height:150px}.stage-list{grid-template-columns:1fr}.adventure-intro{align-items:flex-start}}
+</style>
+<section class="adventure-page" id="adventurePage" aria-label="冒険エリア・ステージ選択">
+ <div class="roster-top"><button class="back-button" onclick="closeAdventure()">← ホームへ戻る</button><div class="roster-title-wrap"><div class="roster-eyebrow">ADVENTURE MAP</div><h1>冒険エリア</h1><p>星の導きに従って、新たな土地を切り開こう。</p></div></div>
+ <div class="adventure-intro"><div class="map-ico">🧭</div><div><h2>旅の記録</h2><p>ステージをクリアすると次の道が開かれます。バトルに勝利して、コイン・星石・経験値を手に入れよう。</p></div></div>
+ <div class="area-grid" id="areaGrid"></div>
+ <div class="stage-panel" id="stagePanel"><h2 id="stageAreaTitle">エリアを選択してください</h2><p class="stage-desc" id="stageAreaDesc">挑戦したいエリアを選ぶと、ステージが表示されます。</p><div class="stage-list" id="stageList"></div></div>
+ <div class="adventure-foot"><span id="adventureProgress">クリアしたステージ：0 / 9</span><span>✦ クリア状況はこの端末に保存されます</span></div>
+</section>
+
+
+<style>
+.adventure-event{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:18px;background:radial-gradient(ellipse at 50% 25%,#343b62ed,#090b14f5)}
+.adventure-event.show{display:flex;animation:eventFade .35s ease-out}
+@keyframes eventFade{from{opacity:0}to{opacity:1}}
+.event-card{position:relative;width:min(720px,100%);min-height:310px;padding:28px;border:1px solid #68749a;border-radius:20px;overflow:hidden;background:linear-gradient(145deg,#252e49f5,#111827f8);box-shadow:0 24px 90px #000b}
+.event-card:before{content:"✦";position:absolute;right:28px;top:12px;font-size:120px;color:#d9d5ff18}
+.event-kicker{font-size:10px;letter-spacing:.24em;color:#c8c4ff;margin-bottom:12px}
+.event-title{font-size:clamp(22px,4vw,32px);margin:0 0 18px}
+.event-speaker{font-size:12px;color:#e8d8a8;margin:0 0 8px}
+.event-text{position:relative;min-height:105px;color:#e3e7f5;font-size:15px;line-height:2;white-space:pre-wrap}
+.event-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px}
+.event-count{font-size:11px;color:#aeb6ce}
+.event-next{border:0;border-radius:10px;padding:11px 22px;background:linear-gradient(120deg,#d9d5ff,#aaa9e8);color:#202239;font-weight:700}
+.event-card.boss{border-color:#c77b91;background:radial-gradient(ellipse at 75% 20%,#8c344655,transparent 45%),linear-gradient(145deg,#3a2034f5,#141421fa);animation:bossPulse 2.4s ease-in-out infinite alternate}
+.event-card.boss .event-kicker{color:#ffb7c8}
+.event-card.boss:before{content:"🐉";font-size:110px;opacity:.2}
+@keyframes bossPulse{from{box-shadow:0 20px 70px #000b,0 0 10px #b94c6b22}to{box-shadow:0 20px 80px #000c,0 0 35px #d65d7b55}}
+.battle-page.boss-mode .battle-arena{border-color:#b85a77;background:radial-gradient(ellipse at 50% 70%,#6d2e48,#211827 70%);box-shadow:0 0 38px #c34c6b33}
+.battle-page.boss-mode .battle-side.enemy .battle-avatar{filter:drop-shadow(0 0 18px #ff6688);animation:bossFloat 1.7s ease-in-out infinite alternate}
+@keyframes bossFloat{from{transform:translateY(0) scale(1)}to{transform:translateY(-8px) scale(1.08)}}
+@media(max-width:600px){.event-card{padding:22px 18px;min-height:290px}.event-text{font-size:13px;min-height:120px}}
+</style>
+<div class="adventure-event" id="adventureEvent" role="dialog" aria-modal="true" aria-labelledby="eventTitle">
+ <div class="event-card" id="eventCard">
+  <div class="event-kicker" id="eventKicker">STORY EVENT</div>
+  <h2 class="event-title" id="eventTitle"></h2>
+  <div class="event-speaker" id="eventSpeaker"></div>
+  <p class="event-text" id="eventText"></p>
+  <div class="event-footer"><span class="event-count" id="eventCount"></span><button class="event-next" id="eventNext" type="button">次へ</button></div>
+ </div>
+</div>
 
 <section class="quest-page" id="questPage" aria-label="クエスト">
   <div class="roster-top">
@@ -396,6 +446,72 @@ function togglePartyCharacter(name){let names=getPartyNames();if(names.includes(
 function renderParty(){const names=getPartyNames();const slots=document.getElementById('partySlots');slots.innerHTML='';for(let i=0;i<4;i++){const name=names[i];const c=name?rosterCharacters.find(x=>x.name===name):null;const b=document.createElement('button');b.type='button';b.className='party-slot'+(c?' filled':'');if(c){const im=document.createElement('img');im.src=c.image;im.alt=c.name;b.appendChild(im);const label=document.createElement('b');label.textContent=c.name;b.appendChild(label);const lv=document.createElement('small');lv.textContent=levelLabel(c.name);b.appendChild(lv);b.title='クリックして編成解除';b.addEventListener('click',()=>togglePartyCharacter(c.name))}else{const plus=document.createElement('span');plus.textContent='＋';plus.style.fontSize='28px';b.appendChild(plus);const label=document.createElement('b');label.textContent='メンバー '+(i+1);b.appendChild(label);const small=document.createElement('small');small.textContent='空き枠';b.appendChild(small);b.disabled=true}slots.appendChild(b)}document.getElementById('partyCount').textContent=names.length;const grid=document.getElementById('partyCharacters');grid.innerHTML='';rosterCharacters.forEach(c=>{const selected=names.includes(c.name);const b=document.createElement('button');b.type='button';b.className='party-character'+(selected?' selected':'');b.disabled=!selected&&names.length>=4;b.addEventListener('click',()=>togglePartyCharacter(c.name));const im=document.createElement('img');im.src=c.image;im.alt=c.name;b.appendChild(im);const label=document.createElement('b');label.textContent=c.name;b.appendChild(label);const small=document.createElement('small');small.textContent=levelLabel(c.name)+' · '+(selected?'編成中':'タップして編成');b.appendChild(small);grid.appendChild(b)})}
 
 
+const adventureAreas=[
+ {id:'meadow',name:'星影の草原',symbol:'🌿',desc:'星明かりが降りそそぐ、旅の始まりの草原。',stages:[['草原の入口','slime'],['魔狼の足跡','wolf'],['草原の番人','goblin']]},
+ {id:'forest',name:'月影の森',symbol:'🌲',desc:'月光に包まれた深い森。古い気配が漂っている。',stages:[['森の小道','goblin'],['忘れられた祭壇','skeleton'],['森を守る巨獣','golem']]},
+ {id:'ruins',name:'星喰いの遺跡',symbol:'🏛️',desc:'星の力が眠るという、崩れかけた古代遺跡。',stages:[['遺跡の門','skeleton'],['封印の間','golem'],['暴走竜との決戦','dragon']]}
+];
+const adventureClearKey='etoileAdventureClears_v1';
+let adventureClears=[];try{const v=JSON.parse(localStorage.getItem(adventureClearKey)||'[]');adventureClears=Array.isArray(v)?v:[]}catch(e){adventureClears=[]}
+let selectedAdventureArea='meadow', selectedAdventureStage=null, battleReturnToAdventure=false;
+function saveAdventureClears(){localStorage.setItem(adventureClearKey,JSON.stringify(adventureClears))}
+function isStageUnlocked(areaIndex,stageIndex){if(areaIndex===0&&stageIndex===0)return true;const prev=stageIndex>0?adventureAreas[areaIndex].id+'-'+(stageIndex-1):adventureAreas[areaIndex-1].id+'-2';return adventureClears.includes(prev)}
+function isAreaUnlocked(i){return i===0||adventureClears.includes(adventureAreas[i-1].id+'-2')}
+function openAdventure(){document.querySelector('.shell').classList.remove('entered');['rosterPage','summonPage','partyPage','battlePage','questPage'].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.remove('visible')});document.getElementById('adventurePage').classList.add('visible');renderAdventure();window.scrollTo(0,0)}
+function closeAdventure(){document.getElementById('adventurePage').classList.remove('visible');document.querySelector('.shell').classList.add('entered');window.scrollTo(0,0)}
+function renderAdventure(){const grid=document.getElementById('areaGrid');grid.innerHTML='';adventureAreas.forEach((a,i)=>{const unlocked=isAreaUnlocked(i),done=a.stages.filter((_,j)=>adventureClears.includes(a.id+'-'+j)).length;const b=document.createElement('button');b.className='area-card'+(unlocked?'':' locked');b.dataset.symbol=a.symbol;b.disabled=!unlocked;b.innerHTML='<h3>'+a.symbol+' '+a.name+'</h3><p>'+a.desc+'</p><div class="area-meta">'+(unlocked?'攻略進行度 '+done+' / 3':'🔒 前のエリアを制覇すると解放')+'</div>';b.addEventListener('click',()=>selectAdventureArea(a.id));grid.appendChild(b)});document.getElementById('adventureProgress').textContent='クリアしたステージ：'+adventureClears.length+' / 9';if(!selectedAdventureArea||!adventureAreas.some(a=>a.id===selectedAdventureArea&&isAreaUnlocked(adventureAreas.indexOf(a))))selectedAdventureArea='meadow';selectAdventureArea(selectedAdventureArea)}
+function selectAdventureArea(id){const idx=adventureAreas.findIndex(a=>a.id===id);if(idx<0||!isAreaUnlocked(idx))return;selectedAdventureArea=id;const a=adventureAreas[idx];document.getElementById('stageAreaTitle').textContent=a.name;document.getElementById('stageAreaDesc').textContent=a.desc+'　ステージを選んで出発しよう。';const list=document.getElementById('stageList');list.innerHTML='';a.stages.forEach((st,j)=>{const key=a.id+'-'+j,clear=adventureClears.includes(key),unlocked=isStageUnlocked(idx,j),enemy=battleEnemies[st[1]];const b=document.createElement('button');b.className='stage-card';b.disabled=!unlocked;b.innerHTML='<h3>'+(clear?'✓ ':'')+'STAGE '+String(j+1).padStart(2,'0')+'　'+st[0]+'</h3><p>出現する敵：'+enemy.emoji+' '+enemy.name+'</p><small>'+(clear?'★ CLEAR':unlocked?'▶ 挑戦可能':'🔒 前のステージをクリア')+'</small>';b.addEventListener('click',()=>startAdventureStage(id,j));list.appendChild(b)})}
+
+const adventureStageStories={
+ 'meadow-0':{title:'星明かりの草原',lines:[['ナレーション','街の外れに広がる草原。夜風に揺れる草の間で、小さな緑の影が星石を抱えていた。'],['ソラ','あっ、あのスライム、お腹のところが光ってる！ 星石を食べちゃったのかな？'],['ノア','星石の反応が不安定だ。刺激を与えすぎないように、慎重に対処しよう。']]},
+ 'meadow-1':{title:'魔狼の足跡',lines:[['ナレーション','草原の奥から、低い唸り声が響く。魔狼の足元には、砕けた星石が散らばっていた。'],['セツナ','……目が赤い。星の濁りに操られている。'],['シオン','傷つけすぎずに、まずは動きを止めましょう。みなさん、構えてください。']]},
+ 'meadow-2':{title:'草原の番人',boss:true,lines:[['ナレーション','草原の古い石碑が青白く輝き、番人のゴブリンが立ち上がる。背後には、地下へ続く星紋の道が見えた。'],['カイ','こいつが道を塞いでるのか。……話が通じる相手ならよかったんだがな。'],['ノア','石碑の紋様が反応している。ここを越えれば、星灯の異変に近づけるはずだ。']]},
+ 'forest-0':{title:'月影の森',lines:[['ナレーション','森に入ると、月明かりが枝葉に遮られた。道しるべの星灯だけが、かすかに揺れている。'],['リッカ','誰かが、わざと道を隠しているみたいね。足跡が不自然に途切れているわ。'],['ラウル','なら、足跡の先にいる奴に聞けばいい。……素直に答えるとは思えないけど。']]},
+ 'forest-1':{title:'忘れられた祭壇',lines:[['ナレーション','苔むした祭壇には、千年前の封印文字が刻まれていた。守り手のスケルトンが静かに剣を抜く。'],['カルロ','おや、同族……いえ、先輩。できれば穏便に通していただきたいのですが。'],['ユーリ','祭壇の文字が読めます！ これは星の力を封じるための古い儀式です！']]},
+ 'forest-2':{title:'森を守る巨獣',boss:true,lines:[['ナレーション','森の最深部で大地が揺れた。苔と岩をまとった巨獣が、祭壇を守るように立ちはだかる。'],['アベル','千年ものあいだ、命令を守っていたのでしょう。ですが、もう休ませてあげねば。'],['シグ','全員、隊列を崩さずに。ここが森の最後の防衛線です！']]},
+ 'ruins-0':{title:'遺跡の門',lines:[['ナレーション','星喰いの遺跡。その門には、星を呑み込む竜の紋章が刻まれていた。'],['ルカ','……この傷、剣でつけたものじゃない。内側から何かが壊れた跡だ。'],['ネロ','千年前の記録と一致する。封印は、内側から弱っている。']]},
+ 'ruins-1':{title:'封印の間',lines:[['ナレーション','封印の間には無数の星石が浮かび、中心で黒い光が脈打っていた。岩山のゴーレムが最後の守りとして立ち上がる。'],['ノア','この反応……封印の核だ。ここを越えれば、原因に手が届く。'],['シオン','核を壊すのではなく、濁りだけを取り除く方法を探しましょう。']]},
+ 'ruins-2':{title:'暴走竜ヴォルガ',boss:true,lines:[['ナレーション','封印の最奥。星石の光を全身にまとった竜が、苦しげに翼を広げる。咆哮が遺跡全体を震わせた。'],['ルミナ','ヴォルガ……もうひとりで頑張らなくていいんだよ。'],['セツナ','……みんなで鎮める。行くぞ！']]}
+};
+const adventureClearStories={
+ 'meadow-2':[['ナレーション','番人の力が静まり、草原の石碑に新しい道が浮かび上がった。'],['ソラ','見て！ 森へ続く道だよ！ 星がこっちを指してる！']],
+ 'forest-2':[['ナレーション','巨獣の体から苔が落ち、森に月光が戻る。祭壇の奥で、遺跡へ続く扉が開いた。'],['リッカ','森が息を吹き返したわ。……次は、星の涙の理由を確かめましょう。']],
+ 'ruins-2':[['ナレーション','竜の咆哮が静かな光へと変わる。濁りが消えた星石は、夜空へ小さな星となって帰っていった。'],['ヴォルガ','ありがとう。千年ぶりに、誰かと同じ空を見上げられた。'],['ルミナ','これで終わりじゃないよ。みんなで星を灯していこう！']]
+};
+let adventureEventLines=[], adventureEventIndex=0, adventureEventMode='intro';
+function showAdventureEvent(mode){
+ const key=selectedAdventureStage.areaId+'-'+selectedAdventureStage.stageIndex;
+ const story=mode==='clear'?(adventureClearStories[key]||[['ナレーション','魔物の気配が消え、先へ進む道が開かれた。']]):(adventureStageStories[key]||{title:'冒険のはじまり',lines:[['ナレーション','仲間たちは周囲を警戒しながら、先へ進んだ。'] ]});
+ adventureEventMode=mode;adventureEventLines=mode==='clear'?story:story.lines;adventureEventIndex=0;
+ const card=document.getElementById('eventCard');card.classList.toggle('boss',mode==='intro'&&!!story.boss);
+ document.getElementById('eventKicker').textContent=mode==='clear'?'STAGE CLEAR / AFTER STORY':(story.boss?'BOSS ENCOUNTER':'STORY EVENT');
+ document.getElementById('eventTitle').textContent=mode==='clear'?'ステージクリア':story.title;
+ document.getElementById('adventureEvent').classList.add('show');renderAdventureEventLine();
+}
+function renderAdventureEventLine(){
+ const line=adventureEventLines[adventureEventIndex];document.getElementById('eventSpeaker').textContent=line[0]==='ナレーション'?'':line[0];
+ document.getElementById('eventText').textContent=line[1];document.getElementById('eventCount').textContent=(adventureEventIndex+1)+' / '+adventureEventLines.length;
+ document.getElementById('eventNext').textContent=adventureEventIndex<adventureEventLines.length-1?'次へ':(adventureEventMode==='intro'?'バトル開始':'閉じる');
+}
+document.getElementById('eventNext').addEventListener('click',()=>{
+ if(adventureEventIndex<adventureEventLines.length-1){adventureEventIndex++;renderAdventureEventLine();return;}
+ document.getElementById('adventureEvent').classList.remove('show');
+ if(adventureEventMode==='intro'){beginAdventureBattle();}
+ else{document.getElementById('eventCard').classList.remove('boss');}
+});
+function beginAdventureBattle(){
+ const areaIndex=adventureAreas.findIndex(a=>a.id===selectedAdventureStage.areaId);
+ const enemyKey=adventureAreas[areaIndex].stages[selectedAdventureStage.stageIndex][1];
+ openBattle();const sel=document.getElementById('battleEnemySelect');sel.value=enemyKey;sel.disabled=true;changeBattleEnemy(enemyKey);
+ const boss=!!(adventureStageStories[selectedAdventureStage.areaId+'-'+selectedAdventureStage.stageIndex]||{}).boss;
+ document.getElementById('battlePage').classList.toggle('boss-mode',boss);
+ document.querySelector('#battlePage .roster-title-wrap h1').textContent=adventureAreas[areaIndex].name+' / '+adventureAreas[areaIndex].stages[selectedAdventureStage.stageIndex][0];
+ document.querySelector('#battlePage .roster-title-wrap p').textContent=boss?'BOSS BATTLE！強敵を鎮めて道を切り開こう。':'ステージ攻略中！勝利して次の道を切り開こう。';
+}
+
+function startAdventureStage(areaId,stageIndex){const areaIndex=adventureAreas.findIndex(a=>a.id===areaId);if(!isStageUnlocked(areaIndex,stageIndex))return;if(!getPartyNames().length){toast('先にパーティ編成で仲間を1人以上選んでね！');return}selectedAdventureStage={areaId,stageIndex};battleReturnToAdventure=true;showAdventureEvent('intro')}
+function completeAdventureStage(){if(!selectedAdventureStage)return;const key=selectedAdventureStage.areaId+'-'+selectedAdventureStage.stageIndex;if(!adventureClears.includes(key)){adventureClears.push(key);saveAdventureClears()} }
+
 const battleEnemies={
  wolf:{name:'迷いの魔狼',emoji:'🐺',hp:300,damage:30},
  slime:{name:'森のスライム',emoji:'🟢',hp:180,damage:16},
@@ -419,14 +535,15 @@ const battleRewards={wolf:{coins:100,stones:2},slime:{coins:50,stones:1},goblin:
 let battleCoins=Number(localStorage.getItem('etoileBattleCoins')||4500);
 let battleStones=Number(localStorage.getItem('etoileBattleStones')||120);
 function updateBattleResources(){document.getElementById('coinCount').textContent=battleCoins.toLocaleString('ja-JP');document.getElementById('starStoneCount').textContent=battleStones.toLocaleString('ja-JP');}
-function awardBattleReward(){recordQuestProgress('battle',1);const reward=battleRewards[currentBattleEnemy]||battleRewards.wolf;battleCoins+=reward.coins;battleStones+=reward.stones;localStorage.setItem('etoileBattleCoins',String(battleCoins));localStorage.setItem('etoileBattleStones',String(battleStones));updateBattleResources();const gained=grantPartyExp(50);const ups=gained.length?' レベルアップ：'+gained.join('、')+'！':'';document.getElementById('battleResult').textContent='勝利！！ 🎉';document.getElementById('battleLog').textContent=getBattleEnemy().name+'を倒した！ 報酬：コイン '+reward.coins+'枚・星石 '+reward.stones+'個・EXP 50'+ups;}
+function awardBattleReward(){recordQuestProgress('battle',1);if(battleReturnToAdventure)completeAdventureStage();const reward=battleRewards[currentBattleEnemy]||battleRewards.wolf;battleCoins+=reward.coins;battleStones+=reward.stones;localStorage.setItem('etoileBattleCoins',String(battleCoins));localStorage.setItem('etoileBattleStones',String(battleStones));updateBattleResources();const gained=grantPartyExp(50);const ups=gained.length?' レベルアップ：'+gained.join('、')+'！':'';document.getElementById('battleResult').textContent='勝利！！ 🎉';document.getElementById('battleLog').textContent=getBattleEnemy().name+'を倒した！ 報酬：コイン '+reward.coins+'枚・星石 '+reward.stones+'個・EXP 50'+ups;}
 
 let battlePartyHp=400, battleEnemyHp=300, battleGuarding=false, battleFinished=false;
 function getBattleEnemy(){return battleEnemies[currentBattleEnemy]||battleEnemies.wolf}
 function changeBattleEnemy(key){if(!battleEnemies[key])return;currentBattleEnemy=key;document.getElementById('battleEnemyAvatar').textContent=getBattleEnemy().emoji;document.getElementById('battleEnemyName').textContent=getBattleEnemy().name;startBattle()}
 function openBattle(){
+ document.getElementById('battleEnemySelect').disabled=false;
  document.querySelector('.shell').classList.remove('entered');
- ['rosterPage','summonPage','partyPage'].forEach(id=>document.getElementById(id).classList.remove('visible'));
+ ['rosterPage','summonPage','partyPage','adventurePage'].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.remove('visible')});
  document.getElementById('battlePage').classList.add('visible');
  const names=getPartyNames();
  const team=document.getElementById('battleTeam');team.innerHTML='';
@@ -435,13 +552,13 @@ function openBattle(){
  else {document.getElementById('battleAttack').disabled=false;document.getElementById('battleGuard').disabled=false;startBattle();}
  window.scrollTo(0,0);
 }
-function closeBattle(){document.getElementById('battlePage').classList.remove('visible');document.querySelector('.shell').classList.add('entered');window.scrollTo(0,0)}
+function closeBattle(){document.getElementById('battlePage').classList.remove('boss-mode');document.getElementById('battleEnemySelect').disabled=false;document.getElementById('battlePage').classList.remove('visible');if(battleReturnToAdventure){battleReturnToAdventure=false;document.getElementById('adventurePage').classList.add('visible');renderAdventure()}else{document.querySelector('.shell').classList.add('entered')}window.scrollTo(0,0)}
 function startBattle(){battlePartyHp=400;battleEnemyHp=getBattleEnemy().hp;battleGuarding=false;battleFinished=false;document.getElementById('battleResult').textContent='';document.getElementById('battleLog').textContent=getBattleEnemy().name+'が現れた！攻撃か防御を選ぼう。';document.getElementById('battleAttack').disabled=getPartyNames().length===0;document.getElementById('battleGuard').disabled=getPartyNames().length===0;updateBattleBars()}
 function updateBattleBars(){const enemy=getBattleEnemy();document.getElementById('partyHpBar').style.width=Math.max(0,battlePartyHp/400*100)+'%';document.getElementById('enemyHpBar').style.width=Math.max(0,battleEnemyHp/enemy.hp*100)+'%';document.getElementById('partyHpText').textContent='HP '+battlePartyHp+' / 400';document.getElementById('enemyHpText').textContent='HP '+battleEnemyHp+' / '+enemy.hp}
 function enemyTurn(){if(battleEnemyHp<=0){finishBattle(true);return}const enemy=getBattleEnemy();const damage=battleGuarding?Math.max(5,Math.floor(enemy.damage*0.4)):enemy.damage;battlePartyHp=Math.max(0,battlePartyHp-damage);battleGuarding=false;document.getElementById('battleLog').textContent=enemy.name+'の攻撃！ パーティに'+damage+'ダメージ！';updateBattleBars();if(battlePartyHp<=0)finishBattle(false)}
 function battleAttack(){if(battleFinished||!getPartyNames().length)return;const damage=Math.min(110,45+getPartyNames().length*7+getPartyLevelBonus()*3);battleEnemyHp=Math.max(0,battleEnemyHp-damage);updateBattleBars();if(battleEnemyHp<=0){document.getElementById('battleLog').textContent='パーティの攻撃！ '+damage+'ダメージ！';finishBattle(true);return}document.getElementById('battleLog').textContent='パーティの攻撃！ '+damage+'ダメージ！';enemyTurn()}
 function battleGuard(){if(battleFinished||!getPartyNames().length)return;battleGuarding=true;document.getElementById('battleLog').textContent='パーティは身を守っている！';enemyTurn()}
-function finishBattle(win){battleFinished=true;if(win){awardBattleReward()}else{document.getElementById('battleResult').textContent='敗北…';document.getElementById('battleLog').textContent='パーティのHPがなくなった。もう一度挑戦してみよう。'}document.getElementById('battleAttack').disabled=true;document.getElementById('battleGuard').disabled=true}
+function finishBattle(win){battleFinished=true;if(win){awardBattleReward()}else{document.getElementById('battleResult').textContent='敗北…';document.getElementById('battleLog').textContent='パーティのHPがなくなった。もう一度挑戦してみよう。'}document.getElementById('battleAttack').disabled=true;document.getElementById('battleGuard').disabled=true;if(win&&battleReturnToAdventure&&selectedAdventureStage){const k=selectedAdventureStage.areaId+'-'+selectedAdventureStage.stageIndex;if(adventureClearStories[k]){setTimeout(()=>showAdventureEvent('clear'),450)}}}
 
 
 const etoileQuestDefinitions = [
@@ -513,7 +630,7 @@ function claimQuestReward(id){
 }
 function openQuests(){
   document.querySelector('.shell').classList.remove('entered');
-  ['rosterPage','summonPage','partyPage','battlePage'].forEach(id=>document.getElementById(id).classList.remove('visible'));
+  ['rosterPage','summonPage','partyPage','battlePage','adventurePage'].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.remove('visible')});
   document.getElementById('questPage').classList.add('visible');
   renderQuests();window.scrollTo(0,0);
 }
@@ -555,9 +672,291 @@ if(c.b&&typeof openBattle==='function'){openBattle();const s=$('battleEnemySelec
 window.openStory=function(){cur=null;const d=done();ch=d>=STORY.length?0:d;ln=0;render();$('storyOverlay').classList.add('show')};
 $('stBox').addEventListener('click',function(e){if(e.target.id==='stClose')return;next()});
 $('stClose').addEventListener('click',function(e){e.stopPropagation();close()});
-const CH={"アルノ": ["星屑ゲーム", ["星の降る夜、アルノは街中の星石を一つだけ隠して「宝探しゲーム」を始めた。", "「ボクが勝ったら、みんなでお祭りね！」", "星灯が弱ると知ると、彼は本気で全部の星石を探し出した。笑いながら、少しだけ泣いていた。"]], "ラウル": ["落書きの星座", ["ラウルは城の壁に、誰も知らない星座を落書きして叱られていた。", "「うるさいな。これが描きたかったんだよ」", "その線は、後に封印の紋章と重なっていた。彼は黙って、もう一本だけ線を足した。"]], "リッカ": ["頬杖の観察者", ["リッカは街の屋根から、人々の灯りを毎晩眺めていた。", "「気づいてくれたのね。ふふ、待ってたのよ」", "星灯が揺れた夜、一番に異変を見抜いたのは彼女だ。本当は誰かに見つけてほしかった。"]], "リゼ": ["圏外の夜", ["エトワールの夜は、リゼのスマホが唯一圏外になる場所だった。", "「は？ 通信できないとか原始時代かよ」", "文句を言いつつ、仲間が危ない時だけ画面を閉じて走り出す。星の下で、彼女は初めて顔を上げた。"]], "アベル": ["約束の人形", ["アベルは小さな人形と、千年門の前で会う約束をしていた。遅刻は許さない。", "「時間を守るのは、礼儀というものです」", "門が開いた瞬間、人形が先に光った。約束は守る側にも守られる側にもなる、と彼は学んだ。"]], "ルカ": ["古い建物の夜", ["ルカは夜の古城を歩くのが好きだった。壁の傷が、昔話をするからだ。", "「……ここ、千年前も誰かが泣いてたな」", "彼の一言が書庫の隠し扉を開けた。気だるげな顔で、少しだけ得意そうだった。"]], "ノア": ["最適解の外側", ["ノアは星灯の光量を毎晩記録し、減少曲線を完璧に予測していた。", "「予測は当たった。だが、止められなかった」", "悔しさで眠れなかった彼に、仲間が差し入れを置いていく。最適解に、それは含まれていなかった。"]], "ソラ": ["えっ？ の冒険", ["ソラは星の欠片を拾うたびに「えっ？」と叫んで走り回る。", "「見て見て！ この石、あったかいよ！」", "その温もりが、濁った星石を澄ませる鍵になった。末っ子の好奇心が、街を救う第一歩だった。"]], "セツナ": ["言葉のない約束", ["セツナは多くを語らない。ただ、仲間の背中がいつも見える位置に立つ。", "「……下がって」", "魔物の前で剣を抜く彼の横顔を、星灯が静かに照らした。それが彼なりの「ここにいる」だった。"]], "カイ": ["断れない一匹狼", ["カイは「面倒だ」と言いながら、迷子のゴブリンを街まで送り届けた。", "「勘違いすんなよ。通り道だっただけだ」", "翌朝、ゴブリンが花を一輪置いていった。彼は黙ってそれをポケットにしまった。"]], "シオン": ["穏やかな実験", ["シオンは濁った星石を、微笑みながら顕微鏡で観察していた。", "「大丈夫、痛くしませんよ。多分」", "仲間が青ざめる中、彼の研究は星の濁りの正体を初めて突き止めた。怖いけれど、頼もしい。"]], "シグ": ["帽子の下の敬礼", ["シグは街の見回りを、毎朝同じ時刻に同じ道で行っていた。", "「異常なし。……いえ、星灯だけは異常です」", "市民に感謝されると帽子を深くかぶる。その下の耳が赤いことを、仲間は全員知っている。"]], "ネロ": ["別に", ["ネロは書庫の隅で本を読んでいた。人が嫌いなわけじゃない、と言い訳しながら。", "「別に、お前らを助けたわけじゃない」", "彼が見つけた一行が封印の真実を示した。礼を言われた彼は、本で顔を隠した。"]], "リオラ": ["余は王様である", ["リオラは自分を王様だと信じ、街のパン屋に「税」を要求して怒られた。", "「む、余の民は気前が悪いな！」", "だがゴーレムの前で堂々と名乗った彼の声が、仲間の足を前に進めた。王様は、案外悪くない。"]], "アシュ": ["聞き役の夜", ["アシュは眠れない人々の話を、毎晩ただ頷いて聞いていた。", "「うん、うん。それでね？」", "星の悲しみを最初に「聞いた」のは彼だった。ふんわりした声の奥に、折れない芯があった。"]], "ルミナ": ["みんなの星", ["ルミナは広場で歌い、星灯が弱るたびに観客を笑顔にしようと頑張った。", "「大丈夫！ 今日もキラキラしよう！」", "ヴォルガの前で彼女が歌った時、竜の目に初めて涙の光が宿った。"]], "シロネ": ["割れたお皿と星", ["シロネは仲間のためにお茶を淹れて、毎回お皿を割る。", "「ごめんなさいですぅ……！」", "けれど割れたお皿の欠片が、星の光を反射して道を示した。失敗も、誰かの役に立つことがある。"]], "トワ": ["本心の距離", ["トワは誰にでも距離が近い。でも、心の距離だけは誰にも近づけない。", "「ねえ、ボクのこと好き？ ……冗談だよ」", "夜明け前、星灯の下で彼はぽつりと「ここにいたい」と呟いた。冗談にはしなかった。"]], "オルフェ": ["影の詩", ["オルフェは人混みを避け、星灯の影で詩を綴っていた。", "「光があるから、影もまた美しい」", "彼の詩は千年前の召喚士の言葉と一致した。影の中から、物語はそっと始まっていた。"]], "レム": ["ぬいぐるみの本音", ["レムは人前に出るのが怖い。だから、うさぎのぬいぐるみにそっと喋らせる。", "「……こいつが言うには、ありがとうって」", "慣れた仲間の前では、ぬいぐるみが毒舌を吐きだす。それが、彼なりの信頼の証だった。"]], "ユーリ": ["止まらない解説", ["ユーリは星石の成り立ちを、三時間かけて仲間に説明した。", "「つまり星とは、時間の結晶なのです！」", "理論は完璧。ただ、実戦では転ぶ。それでも彼の知識が、封印を読み解く唯一の鍵だった。"]], "ディア": ["薔薇と星", ["ディアは濁った星石を見て、初めて「美しくない」と眉をひそめた。", "「こんな汚れ、薔薇への冒涜だ」", "澄んだ星の光を取り戻した夜、彼は静かに薔薇を一輪、星灯に捧げた。"]], "シエル": ["涙の理由", ["シエルは星の悲しみを感じていたが、涙の意味が分からなかった。", "「なぜ泣くのですか？ ……私にも、分かりません」", "ヴォルガが鎮まった時、彼の頬を一筋の光が伝った。それを、人は涙と呼ぶ。"]], "イリヤ": ["いなくなる猫", ["イリヤは笑顔のまま、ふっと姿を消すことがある。", "「ごめーん、ちょっと散歩！」", "でも本当は、仲間が見つけてくれるのを、屋根の上で待っていた。見つかるたび、彼は少し嬉しそうだ。"]], "リツ": ["星より団子", ["リツは星祭りの屋台で、食べ物の星型を見つけては拾い食いしていた。", "「星って、食べられる？ ……だめ？」", "お腹いっぱいの笑顔が、暗い地下の空気を一瞬で変えた。ゆるさも、立派な力だ。"]], "カルロ": ["骸骨の相棒", ["カルロは骸骨の相棒と、星空の下で静かに語らう。", "「ええ、今夜も星は綺麗ですね」", "書庫のスケルトンに丁寧に挨拶した彼を、仲間は笑った。だが彼は、本気で敬意を払っていた。"]]};window.openCharStory=function(n){const d=CH[n];if(!d){if(typeof toast==='function')toast('このキャラのストーリーは準備中です');return}cur={t:n+'の物語：'+d[0],l:d[1].map(function(x){return x.indexOf('「')===0?[n,x]:['ナレーション',x]})};ln=0;render();$('storyOverlay').classList.add('show')};
+const CH={"アルノ": ["星屑ゲーム", ["星の降る夜、アルノは街中の星石を一つだけ隠して「宝探しゲーム」を始めた。", "「ボクが勝ったら、みんなでお祭りね！」", "星灯が弱ると知ると、彼は本気で全部の星石を探し出した。笑いながら、少しだけ泣いていた。"]], "ラウル": ["落書きの星座", ["ラウルは城の壁に、誰も知らない星座を落書きして叱られていた。", "「うるさいな。これが描きたかったんだよ」", "その線は、後に封印の紋章と重なっていた。彼は黙って、もう一本だけ線を足した。"]], "リッカ": ["頬杖の観察者", ["リッカは街の屋根から、人々の灯りを毎晩眺めていた。", "「気づいてくれたのね。ふふ、待ってたのよ」", "星灯が揺れた夜、一番に異変を見抜いたのは彼女だ。本当は誰かに見つけてほしかった。"]], "リゼ": ["圏外の夜", ["エトワールの夜は、リゼのスマホが唯一圏外になる場所だった。", "「は？ 通信できないとか原始時代かよ」", "文句を言いつつ、仲間が危ない時だけ画面を閉じて走り出す。星の下で、彼女は初めて顔を上げた。"]], "アベル": ["約束の人形", ["アベルは小さな人形と、千年門の前で会う約束をしていた。遅刻は許さない。", "「時間を守るのは、礼儀というものです」", "門が開いた瞬間、人形が先に光った。約束は守る側にも守られる側にもなる、と彼は学んだ。"]], "ルカ": ["古い建物の夜", ["ルカは夜の古城を歩くのが好きだった。壁の傷が、昔話をするからだ。", "「……ここ、千年前も誰かが泣いてたな」", "彼の一言が書庫の隠し扉を開けた。気だるげな顔で、少しだけ得意そうだった。"]], "ノア": ["最適解の外側", ["ノアは星灯の光量を毎晩記録し、減少曲線を完璧に予測していた。", "「予測は当たった。だが、止められなかった」", "悔しさで眠れなかった彼に、仲間が差し入れを置いていく。最適解に、それは含まれていなかった。"]], "ソラ": ["えっ？ の冒険", ["ソラは星の欠片を拾うたびに「えっ？」と叫んで走り回る。", "「見て見て！ この石、あったかいよ！」", "その温もりが、濁った星石を澄ませる鍵になった。末っ子の好奇心が、街を救う第一歩だった。"]], "セツナ": ["言葉のない約束", ["セツナは多くを語らない。ただ、仲間の背中がいつも見える位置に立つ。", "「……下がって」", "魔物の前で剣を抜く彼の横顔を、星灯が静かに照らした。それが彼なりの「ここにいる」だった。"]], "カイ": ["断れない一匹狼", ["カイは「面倒だ」と言いながら、迷子のゴブリンを街まで送り届けた。", "「勘違いすんなよ。通り道だっただけだ」", "翌朝、ゴブリンが花を一輪置いていった。彼は黙ってそれをポケットにしまった。"]], "シオン": ["穏やかな実験", ["シオンは濁った星石を、微笑みながら顕微鏡で観察していた。", "「大丈夫、痛くしませんよ。多分」", "仲間が青ざめる中、彼の研究は星の濁りの正体を初めて突き止めた。怖いけれど、頼もしい。"]], "シグ": ["帽子の下の敬礼", ["シグは街の見回りを、毎朝同じ時刻に同じ道で行っていた。", "「異常なし。……いえ、星灯だけは異常です」", "市民に感謝されると帽子を深くかぶる。その下の耳が赤いことを、仲間は全員知っている。"]], "ネロ": ["別に", ["ネロは書庫の隅で本を読んでいた。人が嫌いなわけじゃない、と言い訳しながら。", "「別に、お前らを助けたわけじゃない」", "彼が見つけた一行が封印の真実を示した。礼を言われた彼は、本で顔を隠した。"]], "リオラ": ["余は王様である", ["リオラは自分を王様だと信じ、街のパン屋に「税」を要求して怒られた。", "「む、余の民は気前が悪いな！」", "だがゴーレムの前で堂々と名乗った彼の声が、仲間の足を前に進めた。王様は、案外悪くない。"]], "アシュ": ["聞き役の夜", ["アシュは眠れない人々の話を、毎晩ただ頷いて聞いていた。", "「うん、うん。それでね？」", "星の悲しみを最初に「聞いた」のは彼だった。ふんわりした声の奥に、折れない芯があった。"]], "ルミナ": ["みんなの星", ["ルミナは広場で歌い、星灯が弱るたびに観客を笑顔にしようと頑張った。", "「大丈夫！ 今日もキラキラしよう！」", "ヴォルガの前で彼女が歌った時、竜の目に初めて涙の光が宿った。"]], "シロネ": ["割れたお皿と星", ["シロネは仲間のためにお茶を淹れて、毎回お皿を割る。", "「ごめんなさいですぅ……！」", "けれど割れたお皿の欠片が、星の光を反射して道を示した。失敗も、誰かの役に立つことがある。"]], "トワ": ["本心の距離", ["トワは誰にでも距離が近い。でも、心の距離だけは誰にも近づけない。", "「ねえ、ボクのこと好き？ ……冗談だよ」", "夜明け前、星灯の下で彼はぽつりと「ここにいたい」と呟いた。冗談にはしなかった。"]], "オルフェ": ["影の詩", ["オルフェは人混みを避け、星灯の影で詩を綴っていた。", "「光があるから、影もまた美しい」", "彼の詩は千年前の召喚士の言葉と一致した。影の中から、物語はそっと始まっていた。"]], "レム": ["ぬいぐるみの本音", ["レムは人前に出るのが怖い。だから、うさぎのぬいぐるみにそっと喋らせる。", "「……こいつが言うには、ありがとうって」", "慣れた仲間の前では、ぬいぐるみが毒舌を吐きだす。それが、彼なりの信頼の証だった。"]], "ユーリ": ["止まらない解説", ["ユーリは星石の成り立ちを、三時間かけて仲間に説明した。", "「つまり星とは、時間の結晶なのです！」", "理論は完璧。ただ、実戦では転ぶ。それでも彼の知識が、封印を読み解く唯一の鍵だった。"]], "ディア": ["薔薇と星", ["ディアは濁った星石を見て、初めて「美しくない」と眉をひそめた。", "「こんな汚れ、薔薇への冒涜だ」", "澄んだ星の光を取り戻した夜、彼は静かに薔薇を一輪、星灯に捧げた。"]], "シエル": ["涙の理由", ["シエルは星の悲しみを感じていたが、涙の意味が分からなかった。", "「なぜ泣くのですか？ ……私にも、分かりません」", "ヴォルガが鎮まった時、彼の頬を一筋の光が伝った。それを、人は涙と呼ぶ。"]], "イリヤ": ["いなくなる猫", ["イリヤは笑顔のまま、ふっと姿を消すことがある。", "「ごめーん、ちょっと散歩！」", "でも本当は、仲間が見つけてくれるのを、屋根の上で待っていた。見つかるたび、彼は少し嬉しそうだ。"]], "リツ": ["星より団子", ["リツは星祭りの屋台で、食べ物の星型を見つけては拾い食いしていた。", "「星って、食べられる？ ……だめ？」", "お腹いっぱいの笑顔が、暗い地下の空気を一瞬で変えた。ゆるさも、立派な力だ。"]], "カルロ": ["骸骨の相棒", ["カルロは骸骨の相棒と、星空の下で静かに語らう。", "「ええ、今夜も星は綺麗ですね」", "書庫のスケルトンに丁寧に挨拶した彼を、仲間は笑った。だが彼は、本気で敬意を払っていた。"]]};const PR=[["アルノ", "ラウル", [["アルノ", "ねえラウル、その落書き、ボクにも描かせてよ！"], ["ラウル", "やだ。お前が描くと全部ゲームの攻略図になる。"], ["アルノ", "えー、じゃあ勝負しよ！ 先に星を描けた方が勝ち！"], ["ラウル", "……負けたら、お前が壁を拭けよ。"], ["アルノ", "いいよ！ ……あれ、ラウルの星、すごくきれい。"], ["ラウル", "……うるさい。見るな。"]]], ["リッカ", "リゼ", [["リッカ", "ずっとスマホばかり。星は見ないの？"], ["リゼ", "圏外だし。そっちこそ屋根から人間観察とか暇かよ。"], ["リッカ", "ふふ、あなたの視線が下がる回数も数えているわよ。"], ["リゼ", "……キモ。でも、ちょっと嬉しい。"], ["リッカ", "あら、気づいてもらえるって悪くないでしょう？"], ["リゼ", "ほら、星。写真撮ってやるから隣来なよ。"]]], ["アベル", "ルカ", [["アベル", "ルカ殿、三分の遅刻です。夜の礼儀に反します。"], ["ルカ", "……夜に時間とか、野暮だな。"], ["アベル", "約束は星より重いのです。人形もそう言っています。"], ["ルカ", "人形が喋るなら、古城の壁も喋るさ。"], ["アベル", "それは興味深い。ぜひ通訳を。"], ["ルカ", "……明日の夜、一緒に聞いてみるか。"]]], ["ノア", "ソラ", [["ソラ", "ノアー！ 星石を数えたら、昨日より一個多いよ！"], ["ノア", "計算が合わない。どこで拾った？"], ["ソラ", "パン屋さんの前！ ちっちゃくてあったかいの！"], ["ノア", "……そんな偶然があるか。いや、記録しておく。"], ["ソラ", "ねえ、ノア、今ちょっと笑った？"], ["ノア", "笑っていない。計算が楽しいだけだ。"]]], ["セツナ", "カイ", [["カイ", "おい、また一人で先に行くのかよ。"], ["セツナ", "……お前も、いつも後ろにいる。"], ["カイ", "勘違いすんな。危なっかしいから見てるだけだ。"], ["セツナ", "……ありがとう。"], ["カイ", "っ、礼はいらねぇよ。面倒くせぇな。"], ["セツナ", "……じゃあ、隣を歩け。"]]], ["シオン", "シグ", [["シオン", "シグくん、ちょっと採血を……"], ["シグ", "お断りいたします。規律違反です。"], ["シオン", "安全第一で、痛くないですよ。多分。"], ["シグ", "その「多分」が一番怖いのです！"], ["シオン", "では代わりに、帽子の中を見せてくれますか？"], ["シグ", "……そ、それは断固として拒否します！"]]], ["ネロ", "リオラ", [["リオラ", "余の城の書庫を荒らすでない、読書家よ！"], ["ネロ", "お前の城じゃない。ただの共有施設だ。"], ["リオラ", "では余に、一冊貸すがよい！"], ["ネロ", "……これなら、王様でも読める。絵本だ。"], ["リオラ", "おお、感動した！ ネロ、そなたを宰相に任命する！"], ["ネロ", "勝手にするな。……まあ、別に、悪くはない。"]]], ["アシュ", "ルミナ", [["ルミナ", "アシュ、今日も歌を聞いてくれる？"], ["アシュ", "もちろん。どんな気持ちで歌うの？"], ["ルミナ", "みんなが笑ってくれますようにって！"], ["アシュ", "うん。ルミナは、自分が笑えているかも大事にしてね。"], ["ルミナ", "……えへへ、はじめて言われたかも。"], ["アシュ", "じゃあ今日は、ルミナのために聞くね。"]]], ["シロネ", "トワ", [["シロネ", "トワくん、お茶をどうぞ……あっ！"], ["トワ", "わっ！ また割れた。ドジだなぁ。"], ["シロネ", "ごめんなさいですぅ……！"], ["トワ", "いいよ。代わりにボクの膝に座る？ 冗談だけど。"], ["シロネ", "本気にしそうですぅ……。"], ["トワ", "……あれ、顔赤いのはボクだけ？"]]], ["オルフェ", "レム", [["レム", "……あの、影の中、狭くないですか。"], ["オルフェ", "いえ、ここは静かで、心地よいのです。"], ["レム", "ぬいぐるみが言うには、仲間にならないかって。"], ["オルフェ", "詩人は孤独を愛しますが、孤独を共にする友は歓迎します。"], ["レム", "……こいつ、いいやつですね。"], ["オルフェ", "ええ。あなたの言葉も、美しい詩です。"]]], ["ユーリ", "ディア", [["ユーリ", "ディアさん、この薔薇の分類について……"], ["ディア", "美とは分類できないものだ。黙って見たまえ。"], ["ユーリ", "しかし花弁の枚数と芳香の関係は──"], ["ディア", "……うるさいが、花を愛する知識は悪くない。"], ["ユーリ", "では三時間ほど続きを。"], ["ディア", "……十分だけだ。紅茶を淹れよう。"]]], ["シエル", "イリヤ", [["イリヤ", "シエル、また泣いてるの？"], ["シエル", "これは涙ですか。理由がまだ分かりません。"], ["イリヤ", "嬉しいか悲しいか、どっちかだよ。"], ["シエル", "……どちらも、でしょうか。"], ["イリヤ", "それ、すっごく人間っぽい！ ……あ、ボクちょっと散歩！"], ["シエル", "待ってください。まだ、ありがとうを言っていません。"]]], ["リツ", "カルロ", [["リツ", "カルロ、そのお骨、おいしそう……じゃなくて、かっこいいね！"], ["カルロ", "相棒を食べ物扱いしないでくださいね。"], ["リツ", "ごめんごめん。代わりにクッキー、半分あげる！"], ["カルロ", "……礼儀として受け取ります。相棒も喜んでいます。"], ["リツ", "ほんと？ やったぁ！"], ["カルロ", "ええ。たまには、賑やかな夜もいいものです。"]]]];function banter(n){for(const p of PR){if(p[0]===n||p[1]===n){const o=p[0]===n?p[1]:p[0];return [['ナレーション','――'+n+'と'+o+'、星灯の下での一幕。']].concat(p[2])}}return []}
+window.openCharStory=function(n){const d=CH[n];if(!d){if(typeof toast==='function')toast('このキャラのストーリーは準備中です');return}cur={t:n+'の物語：'+d[0],l:d[1].map(function(x){return x.indexOf('「')===0?[n,x]:['ナレーション',x]}).concat(banter(n))};ln=0;render();$('storyOverlay').classList.add('show')};
 const da=document.querySelector('.detail-action');if(da){const b=document.createElement('button');b.type='button';b.className='detail-action';b.textContent='キャラストーリーを読む';b.style.marginTop='8px';b.onclick=function(){openCharStory($('detailName').textContent)};da.insertAdjacentElement('afterend',b)}
 refreshStoryHero();
 })();
-</script></body>
+</script><style>
+.ext-page{display:none;max-width:1000px;margin:0 auto;padding:26px 28px 42px;color:#f1f2fb;min-height:70vh}.ext-page.visible{display:block;position:relative;z-index:24}
+.shop-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:18px 0}.shop-tabs .filter.active{background:#c9c7f2;color:#252940;font-weight:700}
+.shop-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.shop-item{padding:14px;border:1px solid #36415d;border-radius:14px;background:linear-gradient(145deg,#222a3d,#191f2f)}.shop-item .si-e{font-size:30px}.shop-item b{display:block;margin:6px 0 3px;font-size:13px}.shop-item p{font-size:11px;color:#aeb6ce;margin:0 0 8px;min-height:30px}.shop-item small{display:block;font-size:10px;color:#e5d8a8;margin-bottom:6px}
+.ex-sec{margin-top:14px;text-align:left;padding:12px;border:1px solid #303951;border-radius:10px;background:#141a29}.ex-sec h3{margin:0 0 8px;font-size:10px;letter-spacing:.18em;color:#aeb6ce}.ex-row{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:11px;color:#aeb6ce}.ex-row span{width:62px;flex:none}.ex-row select,.ex-sel{flex:1;min-width:0;background:#20283a;color:#f1f2fb;border:1px solid #58627d;border-radius:7px;padding:6px;font:inherit;font-size:11px}.ex-btn{border:1px solid #596486;border-radius:8px;background:#303b59;color:#fff;padding:8px 10px;font-size:11px;margin:4px 4px 0 0}.ex-btn:disabled{opacity:.45;cursor:default}.ex-bar{height:6px;background:#0d1220;border-radius:9px;overflow:hidden;margin:6px 0}.ex-bar i{display:block;height:100%;background:linear-gradient(90deg,#d98fb0,#f0c9dc)}.ex-note{font-size:10px;color:#8f9ab6;margin:4px 0 0;line-height:1.6}.ex-sk{font-size:11px;color:#dcd8ff;margin:3px 0}.ex-sk.off{color:#6f7892}
+.town-map{display:grid;grid-template-columns:repeat(11,1fr);max-width:520px;margin:18px auto 10px;border:1px solid #414b68;border-radius:14px;overflow:hidden;background:#1a2438}.tc{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:clamp(16px,4vw,26px)}.tc.w{background:#14301f}.tc.f{background:#26304a}
+.town-msg{max-width:520px;margin:0 auto;min-height:56px;padding:12px 14px;border:1px solid #414b68;border-radius:12px;background:#1b2233;font-size:13px;line-height:1.7}
+.dpad{display:grid;grid-template-columns:repeat(3,56px);gap:6px;justify-content:center;margin:14px auto}.dpad button{height:48px;border:1px solid #596486;border-radius:10px;background:#303b59;font-size:18px}
+@media(max-width:700px){.ext-page{padding:18px 14px 32px}.shop-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="ext-page" id="shopPage"><div class="roster-top"><button class="back-button" onclick="EXT.close('shopPage')">← ホームへ戻る</button><div class="roster-title-wrap"><div class="roster-eyebrow">STAR SHOP</div><h1>ショップ</h1><p>コインで回復アイテム・装備・育成素材を購入できます。</p></div><div class="roster-count">◈ <strong id="shopCoins">0</strong></div></div><div class="shop-tabs" id="shopTabs"></div><div class="shop-grid" id="shopGrid"></div></section>
+<section class="ext-page" id="townPage"><div class="roster-top"><button class="back-button" onclick="EXT.close('townPage')">← ホームへ戻る</button><div class="roster-title-wrap"><div class="roster-eyebrow">HOME TOWN</div><h1>ホームタウン・エトワール</h1><p>矢印キー / WASD / 下のボタンで移動。NPCや宝箱にぶつかると話しかけ・開封できます。</p></div><div class="roster-count">📦 <strong id="townChests">0</strong> / 4</div></div><div class="town-map" id="townMap"></div><div class="town-msg" id="townMsg">街を歩いてみよう。</div><div class="dpad"><span></span><button data-d="0,-1">▲</button><span></span><button data-d="-1,0">◀</button><span></span><button data-d="1,0">▶</button><span></span><button data-d="0,1">▼</button><span></span></div></section>
+<script>
+(function(){
+const $=id=>document.getElementById(id),K='etoileExt_v1',MAXLV=20;
+const ITEMS={potion:{n:'回復薬',e:'🧪',t:'use',p:80,v:120,d:'バトル中にHP120回復'},hipotion:{n:'上級回復薬',e:'⚗️',t:'use',p:220,v:300,d:'バトル中にHP300回復'},
+sword1:{n:'木の剣',e:'🗡️',t:'weapon',p:300,atk:8,d:'攻撃+8'},sword2:{n:'星の剣',e:'⚔️',t:'weapon',p:1200,atk:20,d:'攻撃+20'},spear:{n:'月の槍',e:'🔱',t:'weapon',p:3000,atk:35,d:'攻撃+35'},
+armor1:{n:'旅人の服',e:'👕',t:'armor',p:300,def:6,d:'防御+6'},armor2:{n:'星の鎧',e:'🛡️',t:'armor',p:1200,def:16,d:'防御+16'},armor3:{n:'月のローブ',e:'🧥',t:'armor',p:3000,def:30,d:'防御+30'},
+ring:{n:'星のリング',e:'💍',t:'acc',p:400,hp:30,d:'HP+30'},charm:{n:'守りのお守り',e:'🧿',t:'acc',p:1500,atk:5,def:5,hp:15,d:'攻撃+5 防御+5 HP+15'},
+crystal:{n:'星の結晶',e:'💎',t:'mat',p:300,d:'キャラにEXP+1000'},shard:{n:'覚醒の欠片',e:'🔶',t:'mat',p:800,d:'キャラの覚醒に必要'},
+flower:{n:'花束',e:'💐',t:'gift',p:100,aff:10,d:'好感度+10'},sweets:{n:'星のお菓子',e:'🍰',t:'gift',p:250,aff:28,d:'好感度+28'},ribbon:{n:'きらめくリボン',e:'🎀',t:'gift',p:600,aff:70,d:'好感度+70'}};
+const TABS=[['use','回復'],['equip','装備'],['mat','育成素材'],['gift','プレゼント']];
+let S={inv:{potion:3},eq:{},aff:{},awk:{},read:{},town:{chests:[],npc:{}}};
+try{const v=JSON.parse(localStorage.getItem(K)||'null');if(v&&typeof v==='object')S=Object.assign(S,v)}catch(e){}
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+const hs=n=>[...n].reduce((a,c)=>a+c.charCodeAt(0),0);
+const need=l=>l*60;window.expToNextLevel=need;
+function addExp(n,amt,ups){const p=getCharacterProgress(n);if(p.level<MAXLV){p.exp+=amt;while(p.level<MAXLV&&p.exp>=need(p.level)){p.exp-=need(p.level);p.level++;ups&&ups.push(n+' Lv.'+p.level)}if(p.level>=MAXLV)p.exp=0}characterProgress[n]=p}
+window.grantPartyExp=a=>{const ups=[];getPartyNames().forEach(n=>addExp(n,a,ups));saveCharacterProgress();return ups};
+window.levelLabel=n=>{const p=getCharacterProgress(n),l=Math.min(p.level,MAXLV);return 'Lv.'+l+'★'.repeat(S.awk[n]||0)+' · '+(l>=MAXLV?'MAX':'EXP '+p.exp+'/'+need(l))};
+const AT=[0,40,120,250,450];
+function affLv(n){const p=(S.aff[n]||{}).pt||0;let l=1;AT.forEach((t,i)=>{if(p>=t)l=i+1});return l}
+function addAff(n,v){const a=S.aff[n]||(S.aff[n]={pt:0,day:'',talks:0}),o=affLv(n);a.pt+=v;save();const l=affLv(n);if(l>o)toast(n+'の好感度がLv.'+l+'に上がった！'+(l===3||l===5?'特別ストーリー解放！':''))}
+function stat(n){const h=hs(n),lv=Math.min(getCharacterProgress(n).level,MAXLV)-1,a=S.awk[n]||0;let hp=70+h%25+lv*6,at=18+h%9+lv*2,df=8+(h>>2)%7+Math.floor(lv*1.5);const eq=S.eq[n]||{};['weapon','armor','acc'].forEach(s=>{const i=ITEMS[eq[s]];if(i){hp+=i.hp||0;at+=i.atk||0;df+=i.def||0}});const m=1+a*.15+(affLv(n)-1)*.02;return{hp:Math.round(hp*m),atk:Math.round(at*m),def:Math.round(df*m)}}
+const have=k=>S.inv[k]||0,used=k=>Object.values(S.eq).filter(e=>Object.values(e).includes(k)).length,avail=k=>have(k)-used(k);
+function spend(c){if(battleCoins<c){toast('コインが足りません');return false}battleCoins-=c;localStorage.setItem('etoileBattleCoins',String(battleCoins));updateBattleResources();return true}
+function gain(c,s){battleCoins+=c||0;battleStones+=s||0;localStorage.setItem('etoileBattleCoins',String(battleCoins));localStorage.setItem('etoileBattleStones',String(battleStones));updateBattleResources()}
+const PAGES=['rosterPage','summonPage','partyPage','battlePage','adventurePage','questPage','shopPage','townPage'];
+function openPage(id){document.querySelector('.shell').classList.remove('entered');PAGES.forEach(p=>$(p).classList.remove('visible'));$(id).classList.add('visible');window.scrollTo(0,0)}
+// ---- shop ----
+let tab='use';
+function renderShop(){$('shopCoins').textContent=battleCoins.toLocaleString('ja-JP');$('shopTabs').innerHTML=TABS.map(t=>'<button class="filter'+(t[0]===tab?' active':'')+'" data-tab="'+t[0]+'">'+t[1]+'</button>').join('');
+$('shopGrid').innerHTML=Object.keys(ITEMS).filter(k=>tab==='equip'?['weapon','armor','acc'].includes(ITEMS[k].t):ITEMS[k].t===tab).map(k=>{const i=ITEMS[k];return '<div class="shop-item"><span class="si-e">'+i.e+'</span><b>'+i.n+'</b><p>'+i.d+'</p><small>所持 '+have(k)+'　◈ '+i.p.toLocaleString('ja-JP')+'</small><button class="ex-btn" data-buy="'+k+'">購入する</button></div>'}).join('')}
+$('shopTabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;renderShop()}};
+$('shopGrid').onclick=e=>{const b=e.target.closest('[data-buy]');if(!b)return;const k=b.dataset.buy;if(spend(ITEMS[k].p)){S.inv[k]=have(k)+1;save();toast(ITEMS[k].n+'を購入した！');renderShop()}};
+// ---- town ----
+const MAP=['###########','#..A.....C#','#.##..B.#.#','#.....##.C#','#C.D...#..#','#.##.....C#','#....@....#','###########'];
+const NPC={A:{e:'👵',n:'パン屋のおばあさん',lines:['星灯が弱ってから、パンの焼き色まで変わっちゃってねえ。','みんなが笑顔だと、星灯も元気になる気がするのよ。','焼きたてだよ、また寄っておくれ。'],first:()=>{gain(150);return '（コイン150枚をもらった！）'}},
+B:{e:'🔮',n:'星灯守のロイ',lines:['星灯は人の想いに反応するんだ。仲間との絆が力になるよ。','キャラに会話やプレゼントをすると、好感度が上がって特別なお話が聞けるらしい。','レベルの限界まで育てたら、覚醒の儀式を受けてみるといい。'],first:()=>{gain(0,3);return '（星石3個をもらった！）'}},
+D:{e:'🎒',n:'旅商人',lines:['装備を整えるのは冒険の基本さ。ショップものぞいていきな。','宝箱は街のあちこちにあるぞ。全部で4つだ。','回復薬は多めに持っておくんだな。'],first:()=>{S.inv.potion=have('potion')+2;return '（回復薬を2個もらった！）'}}};
+const CH={'9,1':{t:'コイン300枚',f:()=>gain(300)},'9,3':{t:'覚醒の欠片',f:()=>{S.inv.shard=have('shard')+1}},'1,4':{t:'回復薬×2',f:()=>{S.inv.potion=have('potion')+2}},'9,5':{t:'星石5個',f:()=>gain(0,5)}};
+let px=5,py=6;
+function renderTown(){let h='';MAP.forEach((r,y)=>[...r].forEach((c,x)=>{let e='',cl='tc f';if(x===px&&y===py)e='🧙';else if(c==='#'){e='🌲';cl='tc w'}else if(NPC[c])e=NPC[c].e;else if(c==='C')e=S.town.chests.includes(x+','+y)?'▫️':'📦';h+='<div class="'+cl+'">'+e+'</div>'}));$('townMap').innerHTML=h;$('townChests').textContent=S.town.chests.length}
+function say(t){$('townMsg').innerHTML=t}
+function move(dx,dy){const x=px+dx,y=py+dy,c=MAP[y][x];if(c==='#')return;
+if(NPC[c]){const n=NPC[c];let t='<b>'+n.e+' '+n.n+'</b><br>'+n.lines[Math.floor(Math.random()*n.lines.length)];if(!S.town.npc[c]){S.town.npc[c]=1;t+='<br>'+n.first();save()}say(t);return}
+if(c==='C'){const k=x+','+y;if(S.town.chests.includes(k)){say('からっぽの宝箱だ。');return}S.town.chests.push(k);CH[k].f();save();say('📦 宝箱を開けた！ <b>'+CH[k].t+'</b> を手に入れた！');renderTown();return}
+px=x;py=y;renderTown();window.__ETX.onStep&&window.__ETX.onStep(x,y)}
+document.querySelector('.dpad').onclick=e=>{const b=e.target.closest('[data-d]');if(b){const d=b.dataset.d.split(',').map(Number);move(d[0],d[1])}};
+document.addEventListener('keydown',e=>{if(!$('townPage').classList.contains('visible'))return;const m={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]}[e.key];if(m){e.preventDefault();move(m[0],m[1])}});
+// ---- roster extension panel (equipment / affection / awakening) ----
+let cur=null;const SK=['星のきらめき：クリティカル率+12%','星の加護：被ダメージ-8%','星天の覚醒：攻撃時にHP5%回復'],TALK=['今日もいい天気だね。','きみと話すと元気が出るよ。','星灯、きれいだね。','お腹すいた…何か食べに行こう！','次の冒険も一緒に行こうね。'];
+const favOf=n=>['flower','sweets','ribbon'][hs(n)%3];
+function story(n,ep){const t=profileOf(n).tag;return[[['ナレーション','星灯の灯る夜、'+n+'はふとあなたを呼び止めた。'],[n,'……「'+t+'」なんて言われるけど、本当は少し違うんだ。'],[n,'こうして話せる相手がいるって、悪くないね。'],['ナレーション','二人の間に、小さな星の光がともった。']],[['ナレーション','星の街を見下ろす丘で、'+n+'は星石をひとつ差し出した。'],[n,'これ、きみに持っていてほしい。ずっと探してたんだ。'],[n,'星灯が消えそうになっても、きみがいればきっと大丈夫。'],['ナレーション','その夜、星石はあなたの手の中で優しく輝き続けた。']]][ep]}
+function showLines(title,lines){adventureEventMode='clear';adventureEventLines=lines;adventureEventIndex=0;$('eventCard').classList.remove('boss');$('eventKicker').textContent='AFFECTION STORY';$('eventTitle').textContent=title;$('adventureEvent').classList.add('show');renderAdventureEventLine()}
+function renderExt(){const n=cur,box=$('extPanel');if(!n||!box)return;const p=getCharacterProgress(n),lv=Math.min(p.level,MAXLV),st=stat(n),a=S.awk[n]||0,al=affLv(n),ap=(S.aff[n]||{}).pt||0,eq=S.eq[n]||{};
+const le=document.querySelector('.detail-level strong');if(le)le.textContent='Lv.'+lv+(lv>=MAXLV?' MAX':'')+'★'.repeat(a);const sb=document.querySelectorAll('.detail-stats b');if(sb.length>=3){sb[0].textContent=st.hp;sb[1].textContent=st.atk;sb[2].textContent=st.def}
+const rows=[['weapon','武器'],['armor','防具'],['acc','アクセ']].map(([s,l])=>{let o='<option value="">なし</option>';Object.keys(ITEMS).filter(k=>ITEMS[k].t===s).forEach(k=>{if(avail(k)>0||eq[s]===k)o+='<option value="'+k+'"'+(eq[s]===k?' selected':'')+'>'+ITEMS[k].e+ITEMS[k].n+'（'+ITEMS[k].d+'）</option>'});return'<label class="ex-row"><span>'+l+'</span><select data-slot="'+s+'">'+o+'</select></label>'}).join('');
+const nx=AT[al],today=new Date().toDateString(),ta=S.aff[n]||{},left=3-(ta.day===today?ta.talks:0);
+const gifts=Object.keys(ITEMS).filter(k=>ITEMS[k].t==='gift'&&have(k)>0).map(k=>'<option value="'+k+'">'+ITEMS[k].e+ITEMS[k].n+' ×'+have(k)+(favOf(n)===k?'（大好物！）':'')+'</option>').join('');
+const nm=al>=5?'MAX':ap+' / '+AT[al],pct=al>=5?100:Math.round((ap-AT[al-1])/(AT[al]-AT[al-1])*100);
+const sto=[[3,0],[5,1]].map(([r,ep])=>'<button class="ex-btn" data-story="'+ep+'"'+(al<r?' disabled':'')+'>'+(al<r?'🔒 ':'📖 ')+'特別ストーリー'+(ep+1)+'（好感度Lv.'+r+'）</button>').join('');
+const cost=1000*(a+1),sh=a+1,ok=lv>=MAXLV&&a<3;
+box.innerHTML='<div class="ex-sec"><h3>EQUIPMENT 装備</h3>'+rows+'<p class="ex-note">装備はショップで購入できます。攻撃力・防御力・HPがキャラごとに変わります。</p></div>'+
+'<div class="ex-sec"><h3>AFFECTION 好感度 Lv.'+al+'</h3><div class="ex-bar"><i style="width:'+pct+'%"></i></div><div class="ex-note">♥ '+nm+'　好きな贈り物：'+ITEMS[favOf(n)].e+ITEMS[favOf(n)].n+'</div><button class="ex-btn" data-act="talk"'+(left<=0?' disabled':'')+'>💬 会話する（今日あと'+Math.max(0,left)+'回）</button><div class="ex-row"><select class="ex-sel" id="exGift">'+(gifts||'<option value="">プレゼントがありません</option>')+'</select><button class="ex-btn" data-act="gift"'+(gifts?'':' disabled')+'>🎁 渡す</button></div>'+sto+'</div>'+
+'<div class="ex-sec"><h3>AWAKENING 覚醒 '+(a?'★'.repeat(a):'未覚醒')+'</h3>'+SK.map((s,i)=>'<div class="ex-sk'+(i<a?'':' off')+'">'+(i<a?'✦ ':'🔒 ')+s+'</div>').join('')+'<button class="ex-btn" data-act="awaken"'+(ok&&have('shard')>=sh&&battleCoins>=cost?'':' disabled')+'>'+(a>=3?'覚醒MAX':'✨ 覚醒する（🔶'+sh+'・◈'+cost.toLocaleString('ja-JP')+'）')+'</button><button class="ex-btn" data-act="crystal"'+(lv<MAXLV&&have('crystal')>0?'':' disabled')+'>💎 星の結晶を使う（×'+have('crystal')+'）</button><p class="ex-note">'+(lv>=MAXLV?'最大レベルに到達！覚醒でステータス+15%と新能力を解放できます。':'最大レベル（Lv.'+MAXLV+'）で覚醒できます。')+'</p></div>'}
+const bx=document.createElement('div');bx.id='extPanel';const note=document.querySelector('.character-detail .detail-note');note.textContent='装備・好感度・覚醒でキャラを育てよう。';note.insertAdjacentElement('afterend',bx);
+const ph=document.querySelector('.character-detail .detail-action');if(ph&&/準備中/.test(ph.textContent))ph.remove();
+bx.addEventListener('change',e=>{const s=e.target.dataset.slot;if(s===undefined)return;(S.eq[cur]||(S.eq[cur]={}))[s]=e.target.value||'';save();renderExt()});
+bx.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const n=cur;
+if(b.dataset.story!==undefined){const ep=+b.dataset.story,k=n+ep;showLines(n+'の特別ストーリー'+(ep+1),story(n,ep));if(!S.read[k]){S.read[k]=1;gain(0,3);save();toast('初回ボーナス：星石3個を獲得！')}return}
+const act=b.dataset.act;
+if(act==='talk'){const a=S.aff[n]||(S.aff[n]={pt:0,day:'',talks:0}),t=new Date().toDateString();if(a.day!==t){a.day=t;a.talks=0}if(a.talks>=3)return;a.talks++;toast(n+'「'+(window.__talkLine?__talkLine(n,affLv(n),a.talks+a.pt):TALK[(hs(n)+a.talks+a.pt)%TALK.length])+'」');addAff(n,8)}
+else if(act==='gift'){const k=$('exGift').value;if(!k||!have(k))return;S.inv[k]--;const v=ITEMS[k].aff*(favOf(n)===k?2:1);addAff(n,v);toast(ITEMS[k].n+'を渡した！ 好感度+'+v+(favOf(n)===k?'（大好物！）':''))}
+else if(act==='crystal'){S.inv.crystal--;const u=[];addExp(n,1000,u);saveCharacterProgress();save();toast(u.length?'レベルアップ：'+u[u.length-1]:'EXP+1000')}
+else if(act==='awaken'){const a=S.awk[n]||0;if(!spend(1000*(a+1)))return;S.inv.shard-=a+1;S.awk[n]=a+1;toast('✨ '+n+'が覚醒した！ 新能力：'+SK[a])}
+save();renderExt()});
+const sc=selectCharacter;window.selectCharacter=function(i,c){sc(i,c);cur=rosterCharacters[i].name;renderExt()};
+const orr=openRoster;window.openRoster=function(){orr();renderExt()};
+// ---- battle integration ----
+let bm=400;
+function pS(){const ns=getPartyNames(),st=ns.map(stat);return{n:ns.length,hp:250+st.reduce((a,s)=>a+s.hp,0),atk:st.reduce((a,s)=>a+s.atk,0),def:ns.length?st.reduce((a,s)=>a+s.def,0)/ns.length:0,c1:ns.filter(x=>(S.awk[x]||0)>=1).length,c2:ns.filter(x=>(S.awk[x]||0)>=2).length,c3:ns.filter(x=>(S.awk[x]||0)>=3).length}}
+const log=t=>$('battleLog').textContent=t;
+window.startBattle=function(){const P=pS();bm=P.hp;battlePartyHp=bm;battleEnemyHp=getBattleEnemy().hp;battleGuarding=false;battleFinished=false;$('battleResult').textContent='';log(getBattleEnemy().name+'が現れた！攻撃・防御・回復を選ぼう。');$('battleAttack').disabled=$('battleGuard').disabled=!P.n;updateBattleBars();potBtns()};
+window.updateBattleBars=function(){const e=getBattleEnemy();$('partyHpBar').style.width=Math.max(0,battlePartyHp/bm*100)+'%';$('enemyHpBar').style.width=Math.max(0,battleEnemyHp/e.hp*100)+'%';$('partyHpText').textContent='HP '+battlePartyHp+' / '+bm;$('enemyHpText').textContent='HP '+battleEnemyHp+' / '+e.hp};
+window.enemyTurn=function(){if(battleEnemyHp<=0){finishBattle(true);return}const e=getBattleEnemy(),P=pS();let d=Math.max(5,e.damage-Math.round(P.def*.6));if(battleGuarding)d=Math.max(3,Math.floor(d*.4));d=Math.max(1,Math.round(d*(1-.08*P.c2)));battlePartyHp=Math.max(0,battlePartyHp-d);battleGuarding=false;log(e.name+'の攻撃！ パーティに'+d+'ダメージ！');updateBattleBars();if(battlePartyHp<=0)finishBattle(false)};
+window.battleAttack=function(){if(battleFinished||!getPartyNames().length)return;const P=pS();let d=Math.round(20+P.atk*.75),crit=Math.random()<.05+.12*P.c1;if(crit)d=Math.round(d*1.6);battleEnemyHp=Math.max(0,battleEnemyHp-d);if(P.c3)battlePartyHp=Math.min(bm,battlePartyHp+Math.round(bm*.05*P.c3));updateBattleBars();log('パーティの攻撃！ '+(crit?'クリティカル！ ':'')+d+'ダメージ！');if(battleEnemyHp<=0){finishBattle(true);return}enemyTurn()};
+const bp=document.createElement('span');bp.innerHTML='<button class="secondary" id="bPot" data-p="potion"></button> <button class="secondary" id="bHi" data-p="hipotion"></button>';document.querySelector('.battle-actions').appendChild(bp);
+function potBtns(){[['bPot','potion'],['bHi','hipotion']].forEach(([id,k])=>{const b=$(id);b.textContent=ITEMS[k].e+ITEMS[k].n+' ×'+have(k);b.disabled=battleFinished||!getPartyNames().length||!have(k)})}
+bp.onclick=e=>{const b=e.target.closest('[data-p]');if(!b||b.disabled||battleFinished)return;const k=b.dataset.p;S.inv[k]--;save();battlePartyHp=Math.min(bm,battlePartyHp+ITEMS[k].v);updateBattleBars();log(ITEMS[k].n+'を使った！ HPが回復した！');enemyTurn();potBtns()};
+const fb=finishBattle;window.finishBattle=function(w){fb(w);potBtns()};
+const ar=awardBattleReward;window.awardBattleReward=function(){ar();getPartyNames().forEach(n=>addAff(n,3));if(Math.random()<.25){S.inv.shard=have('shard')+1;save();$('battleLog').textContent+=' 🔶覚醒の欠片を拾った！'}};
+// ---- home menu ----
+const tiles=[...document.querySelectorAll('.tile')],shop=tiles.find(t=>/ショップ/.test(t.textContent));shop.onclick=()=>{openPage('shopPage');renderShop()};shop.querySelector('span:last-child').textContent='回復・装備・素材を購入';
+const tt=document.createElement('button');tt.className='tile';tt.innerHTML='<span class="ico">🏘️</span><strong>ホームタウン</strong><span>街を歩いて会話・宝探し</span>';tt.onclick=()=>{px=5;py=6;openPage('townPage');renderTown();say('街を歩いてみよう。')};shop.parentNode.appendChild(tt);
+window.__ETX={stat,S:()=>S,ITEMS,addAff,addExp,have,gain,save,affLv,hs};window.EXT={close(id){$(id).classList.remove('visible');document.querySelector('.shell').classList.add('entered');window.scrollTo(0,0)}};
+cur=rosterCharacters[0].name;renderExt();
+})();
+</script>
+<style id="ex2css">
+.battle-actions{display:none!important}
+.cmd{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}.cmd .who{width:100%;font-size:13px;color:#e8d8a8}
+.cmd button{border:1px solid #596486;border-radius:10px;background:#303b59;color:#fff;padding:10px 13px;font-size:12px}.cmd button:disabled{opacity:.35}
+.cmd button.ult{background:linear-gradient(120deg,#e8b45a,#c76b8d);color:#201a2a;font-weight:700;border:0}
+.bm .bar{height:5px;background:#111827;border-radius:9px;overflow:hidden;margin:3px 0}.bm .bar i{display:block;height:100%;transition:width .25s}
+.bm .hpb i{background:#79c99b}.bm .mpb i{background:#6fa8f0}.bm .ugb i{background:#e8b45a}.bm small{display:block}
+.battle-member.act{border-color:#e8d8a8;box-shadow:0 0 14px #e8d8a866}.battle-member.ko{opacity:.35;filter:grayscale(1)}
+.el{font-size:10px;padding:1px 5px;border-radius:5px;background:#ffffff1a;font-weight:400}
+#enemyIntent{font-size:12px;color:#ffb7c8;min-height:18px}
+.fx-float{position:fixed;z-index:130;font-weight:800;font-size:26px;pointer-events:none;animation:flt 1s forwards;text-shadow:0 2px 6px #000}
+@keyframes flt{to{transform:translateY(-60px);opacity:0}}
+.shake{animation:sk .35s}@keyframes sk{25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+.flash{animation:fa .5s}@keyframes fa{0%{filter:brightness(3)}100%{filter:none}}
+#cutin{position:fixed;inset:0;z-index:140;display:none;align-items:center;background:#000b;overflow:hidden}#cutin.show{display:flex}
+#cutin .band{width:100%;display:flex;align-items:center;gap:18px;padding:14px 8%;background:linear-gradient(100deg,#c76b8df0,#5a4a9af0,#1b2033f0);animation:cin .45s both}
+@keyframes cin{from{transform:translateX(-100%)}to{transform:none}}
+#cutin img{height:210px;object-fit:contain;margin-top:-34px}#cutin b{font-size:clamp(22px,5vw,40px);letter-spacing:.1em;display:block;text-shadow:0 0 18px #fff9}#cutin small{font-size:13px}
+.kitbox{margin-top:12px;padding:12px;border:1px solid #303951;border-radius:10px;background:#141a29;text-align:left;font-size:12px;color:#aeb6ce;line-height:1.8}.kitbox b{color:#e8d8a8}
+.g-card{padding:14px;margin:10px 0;border:1px solid #36415d;border-radius:14px;background:linear-gradient(145deg,#222a3d,#191f2f);font-size:13px;line-height:1.7}
+.g-card button{margin:6px 8px 0 0;border:1px solid #596486;border-radius:9px;background:#303b59;color:#fff;padding:8px 12px;font-size:12px}.g-card button:disabled{opacity:.4}
+#endOv{position:fixed;inset:0;z-index:150;display:none;background:#070914;color:#f1f2fb;overflow:auto;text-align:center;padding:60px 20px}#endOv.show{display:block}
+#endOv h1{font-family:Georgia,serif;letter-spacing:.2em;font-size:34px}#endOv p{max-width:560px;margin:14px auto;line-height:2;font-size:14px;color:#cfd4e8}
+</style>
+<section class="ext-page" id="guildPage"><div class="roster-top"><button class="back-button" onclick="EXT.close('guildPage')">← ホームへ戻る</button><div class="roster-title-wrap"><div class="roster-eyebrow">ADVENTURERS GUILD</div><h1>ギルド・酒場</h1><p>依頼の受注、街の人々との会話、街限定イベント。</p></div></div><div class="shop-tabs" id="gTabs"></div><div id="gBody"></div></section>
+<div id="cutin"><div class="band"><img alt=""><div><small></small><b></b></div></div></div>
+<div id="endOv"></div>
+<script>
+(function(){
+const $=id=>document.getElementById(id),X=window.__ETX,sleep=ms=>new Promise(r=>setTimeout(r,ms)),rnd=a=>a[Math.floor(Math.random()*a.length)];
+const EL={火:'🔥',水:'💧',風:'🌪️',光:'✨',闇:'🌑'},BEAT={火:'風',風:'水',水:'火',光:'闇',闇:'光'};
+const mult=(a,d)=>BEAT[a]===d?1.5:BEAT[d]===a?.7:1;
+const tier=n=>{const l=X.affLv(n);return l<=2?0:l<=4?1:2};
+// ===== キャラ固有スキル =====
+const TB={ソラ:['水','heal','ぷにぷにヒール','星の海のうた'],ノア:['風','dmg','ロジカルエッジ','星読みの嵐'],セツナ:['闇','multi','影斬り','刹那無双'],カイ:['火','dmg','紅蓮拳','星爆ブレイカー'],シオン:['光','buff','祈りの陣','星天の裁き'],アルノ:['風','multi','いたずらカード','星屑パーティ'],ラウル:['闇','debuff','毒舌ペイント','落書きの星座'],リッカ:['水','debuff','余裕のささやき','チェックメイト'],リゼ:['光','heal','やさしい光','星のゆりかご'],アベル:['火','buff','騎士の号令','聖騎士の誓い'],ルカ:['風','multi','疾風突き','千の風']};
+const KN={dmg:'星の一閃',heal:'星のいやし',multi:'連星の矢',buff:'星の鼓舞',debuff:'星影の鎖'},KD={dmg:'単体に大ダメージ',heal:'味方を回復',multi:'連続攻撃',buff:'味方の攻撃UP',debuff:'攻撃＋敵を弱体化'},KU={dmg:'超特大ダメージ',heal:'全員大回復＋戦闘不能から復活',multi:'6連撃',buff:'全員攻撃UP＋追撃＋回復',debuff:'大ダメージ＋弱体＋気絶'};
+function prof(n){let t=TB[n];if(!t){const h=X.hs(n),k=Object.keys(KN)[(h>>1)%5];t=[Object.keys(EL)[h%5],k,KN[k],'星天・極光']}return{el:t[0],kit:t[1],sn:t[2],un:t[3]}}
+// ===== 好感度ボイス =====
+const VO={skill:['行きます！','任せて！','きみのためなら、全力でいくよ！'],ult:['とっておき、いきます！','見ててね、とっておきだよ！','きみと一緒だから出せる光だよ！'],ko:['すみません…あとを…','ごめん…あとはお願い…','きみを…守れなくて…ごめん…'],win:['勝てましたね。','やったね！ ハイタッチ！','きみがいたから勝てたよ。ずっと一緒にいてね。'],start:['足を引っ張らないよう頑張ります。','今日もよろしくね！','きみの隣が、いちばん落ち着くんだ。']};
+const TALKS=[['お疲れさまです。','今日もいい天気ですね。','星灯、きれいですね。'],['ねえ、今日は何して遊ぶ？','きみと話すと元気が出るよ。','お腹すいた…一緒に食べに行こう！'],['きみのこと、もっと知りたいな。','隣にいると、安心するんだ。','ずっと一緒にいてくれる？']];
+window.__talkLine=(n,lv,k)=>TALKS[lv<=2?0:lv<=4?1:2][k%3];
+const PAIR=[['ソラ','ノア',[['ソラ','ノアー！ 今日は転ばないでね？'],['ノア','……君に言われたくない。']]],['セツナ','カイ',[['カイ','おい、背中は任せたぜ。'],['セツナ','……足を引っ張るな。']]],['アルノ','ラウル',[['アルノ','ラウル、勝負だよ！ どっちが多く倒すか！'],['ラウル','うるさい。……ま、乗ってやる。']]],['リッカ','リゼ',[['リッカ','リゼ、無理はしないでね？'],['リゼ','はい…リッカさんこそ。']]]];
+// ===== 敵：属性・特殊攻撃 =====
+const ENX={slime:'水',wolf:'風',goblin:'火',skeleton:'闇',golem:'水',dragon:'光'};
+const SP={slime:{n:'溶解液',t:'mp',p:.7},wolf:{n:'連続噛みつき',t:'multi',p:.7},goblin:{n:'怒りの棍棒',t:'one',p:2.2},skeleton:{n:'呪いの鎌',t:'mp',p:1.3},golem:{n:'地ならし',t:'all',p:1.1},dragon:{n:'星砕きの咆哮',t:'all',p:1.5}};
+let B=null;const L=[];
+const log=t=>{L.push(t);if(L.length>6)L.shift();$('battleLog').innerHTML=L.join('<br>')};
+const say=(n,k)=>log(n+'「'+VO[k][tier(n)]+'」');
+function mk(n){const c=rosterCharacters.find(x=>x.name===n),s=X.stat(n),p=prof(n),lv=getCharacterProgress(n).level,hp=Math.round(s.hp*2.2),mp=30+lv*2+X.hs(n)%8;return Object.assign({n,img:c?c.image:'',hp,mhp:hp,mp,mmp:mp,atk:s.atk,def:s.def,ug:0,buff:0,guard:false,ko:false},p)}
+function buildTeam(){const t=$('battleTeam');t.innerHTML='';B.H.forEach((m,i)=>{const d=document.createElement('div');d.className='battle-member bm';d.id='bm'+i;d.innerHTML='<img alt=""><b>'+m.n+' <span class="el">'+EL[m.el]+m.el+'</span></b><div class="bar hpb"><i></i></div><small></small><div class="bar mpb"><i></i></div><small></small><div class="bar ugb"><i></i></div><small></small>';d.querySelector('img').src=m.img;t.appendChild(d)})}
+function upd(){const E=B.E,e=getBattleEnemy();
+$('enemyHpBar').style.width=Math.max(0,E.hp/E.mhp*100)+'%';$('enemyHpText').textContent='HP '+Math.max(0,E.hp)+' / '+E.mhp;
+$('battleEnemyName').innerHTML=e.name+' <span class="el">'+EL[E.el]+E.el+'属性</span>'+(E.weak?' <span class="el">弱体</span>':'')+(E.stun?' <span class="el">気絶</span>':'');
+const th=B.H.reduce((a,m)=>a+Math.max(0,m.hp),0),tm=B.H.reduce((a,m)=>a+m.mhp,0);$('partyHpBar').style.width=th/tm*100+'%';$('partyHpText').textContent='PARTY HP '+th+' / '+tm+'（Round '+B.round+'）';
+$('enemyIntent').textContent=B.over?'':(E.stun?'':(E.t+1)%3===0?'⚠ 次のターン「'+(SP[currentBattleEnemy]||SP.goblin).n+'」を使ってくる！（防御で軽減）':'');
+B.H.forEach((m,i)=>{const d=$('bm'+i);if(!d)return;d.classList.toggle('act',i===B.i&&!B.over);d.classList.toggle('ko',m.ko);const b=d.querySelectorAll('i'),s=d.querySelectorAll('small');b[0].style.width=m.hp/m.mhp*100+'%';b[1].style.width=m.mp/m.mmp*100+'%';b[2].style.width=m.ug+'%';s[0].textContent='HP '+m.hp+'/'+m.mhp;s[1].textContent='MP '+m.mp+'/'+m.mmp;s[2].textContent='必殺 '+m.ug+'%'+(m.buff?' ⬆ATK':'')+(m.guard?' 🛡':'')});
+cmd()}
+function cmd(){const p=$('cmdPanel'),m=B.H[B.i];if(B.over||!m){p.innerHTML='<button data-c="re">↻ もう一度</button>';return}const d=B.busy,pp=X.have('potion'),hp=X.have('hipotion');
+p.innerHTML='<div class="who">▶ '+m.n+' の行動（'+EL[m.el]+m.el+'属性）</div><button data-c="atk"'+(d?' disabled':'')+'>⚔ 攻撃</button><button data-c="sk"'+(d||m.mp<12?' disabled':'')+'>✨ '+m.sn+'（MP12）</button><button class="ult" data-c="ult"'+(d||m.ug<100?' disabled':'')+'>🌟 '+m.un+'</button><button data-c="gd"'+(d?' disabled':'')+'>🛡 防御</button><button data-c="p1"'+(d||!pp?' disabled':'')+'>🧪×'+pp+'</button><button data-c="p2"'+(d||!hp?' disabled':'')+'>⚗️×'+hp+'</button><button data-c="re">↻</button>'}
+function fl(t,c,el){if(!el)return;const r=el.getBoundingClientRect(),d=document.createElement('div');d.className='fx-float';d.textContent=t;d.style.cssText='left:'+(r.left+r.width/2-20)+'px;top:'+(r.top+r.height/3)+'px;color:'+c;document.body.appendChild(d);setTimeout(()=>d.remove(),1000)}
+async function cutin(m){const c=$('cutin');c.querySelector('img').src=m.img;c.querySelector('b').textContent=m.un;c.querySelector('small').textContent=m.n+'　'+EL[m.el]+m.el+'属性・必殺技';c.classList.add('show');await sleep(1250);c.classList.remove('show');const p=$('battlePage');p.classList.add('flash');setTimeout(()=>p.classList.remove('flash'),500)}
+async function hit(m,pow){const E=B.E;let d=(m.atk*1.5+8)*pow*mult(m.el,E.el)*(.92+Math.random()*.16)*(m.buff?1.3:1),cr=Math.random()<.08;if(cr)d*=1.5;d=Math.max(1,Math.round(d));E.hp-=d;const w=mult(m.el,E.el),av=$('battleEnemyAvatar');av.classList.remove('shake');void av.offsetWidth;av.classList.add('shake');fl((cr?'CRIT ':'')+d+(w>1?' 弱点!':w<1?' 耐性':''),w>1?'#ffd166':w<1?'#9aa4c0':'#fff',av);log(m.n+'→'+getBattleEnemy().name+' に '+d+' ダメージ'+(w>1?'（弱点！）':w<1?'（耐性）':'')+(cr?' クリティカル！':''));upd();await sleep(320)}
+function heal(h,f){if(!h)return;const a=Math.round(h.mhp*f);h.hp=Math.min(h.mhp,h.hp+a);fl('+'+a,'#79c99b',$('bm'+B.H.indexOf(h)))}
+async function skill(m,ult){const k=m.kit,E=B.E;if(ult){m.ug=0;await cutin(m)}else{m.mp-=12;m.ug=Math.min(100,m.ug+12)}
+log('✨ '+m.n+'「'+(ult?m.un:m.sn)+'」！');say(m.n,ult?'ult':'skill');
+if(k==='dmg')await hit(m,ult?4.6:2.1);
+else if(k==='multi'){for(let i=0;i<(ult?6:3);i++){await hit(m,.85);await sleep(120)}}
+else if(k==='heal'){if(ult)B.H.forEach(h=>{if(h.ko){h.ko=false;h.hp=Math.round(h.mhp*.3)}else heal(h,.6)});else heal(B.H.filter(h=>!h.ko).sort((a,b)=>a.hp/a.mhp-b.hp/b.mhp)[0],.4)}
+else if(k==='buff'){B.H.forEach(h=>{if(!h.ko)h.buff=ult?4:3});log('味方全体の攻撃力が上がった！');if(ult){await hit(m,2.2);B.H.forEach(h=>!h.ko&&heal(h,.2))}}
+else{await hit(m,ult?3.3:1.2);E.weak=ult?4:3;log(getBattleEnemy().name+'が弱体化した！');if(ult){E.stun=1;log('💫 敵が気絶した！')}}
+upd()}
+async function hurt(h,pow){const E=B.E,e=getBattleEnemy(),w=mult(E.el,h.el);let d=Math.max(1,Math.round(e.damage*1.6*pow*w*(h.guard?.4:1)*(.92+Math.random()*.16)-h.def*.5));h.hp-=d;h.ug=Math.min(100,h.ug+15);const el=$('bm'+B.H.indexOf(h));el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');fl('-'+d,'#ff8a9a',el);log('→ '+h.n+' は '+d+' ダメージ'+(w>1?'（弱点！）':''));
+if(h.hp<=0){h.hp=0;h.ko=true;log('💀 '+h.n+' は倒れた…');say(h.n,'ko');const p=PAIR.find(x=>x[0]===h.n||x[1]===h.n),o=p&&(p[0]===h.n?p[1]:p[0]);if(o&&B.H.some(x=>x.n===o&&!x.ko))log(o+'「'+h.n+'！！ ……よくも！」')}upd();await sleep(380)}
+const alive=()=>B.H.filter(h=>!h.ko);
+function evLines(title,ls,kick){adventureEventMode='clear';adventureEventLines=ls;adventureEventIndex=0;$('eventCard').classList.remove('boss');$('eventKicker').textContent=kick||'BATTLE EVENT';$('eventTitle').textContent=title;$('adventureEvent').classList.add('show');renderAdventureEventLine()}
+async function waitEv(){while($('adventureEvent').classList.contains('show'))await sleep(200)}
+async function enemyPhase(){const E=B.E,e=getBattleEnemy(),sp=SP[currentBattleEnemy]||SP.goblin;await sleep(350);
+if(E.stun>0){E.stun--;log('💫 '+e.name+'は気絶して動けない！')}
+else{E.t++;const m=(E.weak>0?.7:1)*(E.ph?1.3:1);
+if(E.t%3===0){log('💥 '+e.name+'の「'+sp.n+'」！');
+if(sp.t==='all')for(const h of alive())await hurt(h,sp.p*m);
+else if(sp.t==='multi'){for(let i=0;i<3&&alive().length;i++){await hurt(rnd(alive()),sp.p*m);await sleep(120)}}
+else if(sp.t==='mp'){alive().forEach(h=>h.mp=Math.max(0,h.mp-15));log('全員のMPが吸われた！');await hurt(rnd(alive()),sp.p*m)}
+else await hurt(rnd(alive()),sp.p*m)}
+else{log(e.name+'の攻撃！');await hurt(rnd(alive()),m)}
+if(E.ph&&alive().length&&E.boss){log(e.name+'の追撃！');await hurt(rnd(alive()),.8*m)}}
+if(!alive().length){lose();return}
+B.H.forEach(h=>{h.guard=false;if(h.buff>0)h.buff--;if(!h.ko)h.mp=Math.min(h.mmp,h.mp+3)});if(E.weak>0)E.weak--;B.round++;B.i=B.H.findIndex(h=>!h.ko);B.busy=false;upd()}
+async function bossPhase(){const E=B.E,e=getBattleEnemy();E.ph=1;const a=alive()[0];B.busy=true;
+const ls=currentBattleEnemy==='dragon'?[['ナレーション','ヴォルガの身体から、星石の光が溢れ出した。咆哮が遺跡を揺らす。'],['ヴォルガ','……ア、アア……ホシ……ガ……ミエル……'],[a.n,'まだ意識が残ってる…！ 呼びかけ続けよう！']]:[['ナレーション',e.name+'の身体から、星石の光があふれ出した——！'],[a.n,'空気が変わった……ここからが本番だ！']];
+evLines(e.name+'、覚醒',ls,'BOSS PHASE 2');await waitEv();log('🔥 '+e.name+'が本気を出した！（攻撃力UP・追撃）')}
+async function after(){const E=B.E;if(E.hp<=0){win();return}if(E.boss&&!E.ph&&E.hp<=E.mhp/2)await bossPhase();
+const nx=B.H.findIndex((h,i)=>i>B.i&&!h.ko);if(nx>=0){B.i=nx;B.busy=false;upd();return}upd();await enemyPhase()}
+async function act(c){if(!B||B.busy||B.over)return;if(c==='re'){window.startBattle();return}B.busy=true;upd();const m=B.H[B.i];
+if(c==='atk'){await hit(m,1);m.ug=Math.min(100,m.ug+22);m.mp=Math.min(m.mmp,m.mp+4)}
+else if(c==='sk')await skill(m,false);else if(c==='ult')await skill(m,true);
+else if(c==='gd'){m.guard=true;m.mp=Math.min(m.mmp,m.mp+5);m.ug=Math.min(100,m.ug+8);log('🛡 '+m.n+'は身を守っている');}
+else{const k=c==='p1'?'potion':'hipotion',it=X.ITEMS[k];X.S().inv[k]--;X.save();const t=alive().sort((a,b)=>a.hp/a.mhp-b.hp/b.mhp)[0];t.hp=Math.min(t.mhp,t.hp+it.v);fl('+'+it.v,'#79c99b',$('bm'+B.H.indexOf(t)));log(it.n+'を'+t.n+'に使った！')}
+await after()}
+function win(){B.over=true;battleFinished=true;B.busy=false;log('🎉 '+getBattleEnemy().name+'を倒した！');const m=rnd(alive());if(m)say(m.n,'win');
+if(selectedAdventureStage&&battleReturnToAdventure&&selectedAdventureStage.areaId+'-'+selectedAdventureStage.stageIndex==='ruins-2')window.__endingPending=true;
+guildWin(currentBattleEnemy);awardBattleReward();upd()}
+function lose(){B.over=true;battleFinished=true;B.busy=false;$('battleResult').textContent='敗北…';log('パーティは全滅した。装備・好感度・覚醒で強化して再挑戦しよう。');upd()}
+window.startBattle=function(){const ns=getPartyNames();$('battleResult').textContent='';if(!$('cmdPanel')){const p=document.createElement('div');p.id='cmdPanel';p.className='cmd';$('battleTeam').insertAdjacentElement('afterend',p);p.onclick=e=>{const b=e.target.closest('[data-c]');if(b&&!b.disabled)act(b.dataset.c)};const i=document.createElement('div');i.id='enemyIntent';$('enemyHpText').insertAdjacentElement('afterend',i)}
+if(!ns.length){if($('cmdPanel'))$('cmdPanel').innerHTML='';return}
+const e=getBattleEnemy(),key=selectedAdventureStage&&battleReturnToAdventure?selectedAdventureStage.areaId+'-'+selectedAdventureStage.stageIndex:'',hp=Math.round(e.hp*1.2);
+B={H:ns.map(mk),i:0,round:1,over:false,busy:false,E:{hp,mhp:hp,el:ENX[currentBattleEnemy]||'火',t:0,weak:0,stun:0,ph:0,boss:!!(key&&(adventureStageStories[key]||{}).boss)}};
+battleFinished=false;battleEnemyHp=hp;L.length=0;buildTeam();
+log(e.name+'が現れた！ 属性は'+EL[B.E.el]+B.E.el+'。弱点を突け！'+(B.E.boss?'（BOSS）':''));
+const pr=PAIR.find(p=>B.H.some(h=>h.n===p[0])&&B.H.some(h=>h.n===p[1]));if(pr)pr[2].forEach(l=>log(l[0]+'「'+l[1]+'」'));else say(rnd(B.H).n,'start');
+upd()};
+const oB=window.updateBattleBars;window.updateBattleBars=function(){if(B)upd();else oB()};
+window.finishBattle=function(){};
+// ===== キャラ詳細：スキル表示 =====
+function kit(n){const p=prof(n),b=$('kitBox')||(()=>{const d=document.createElement('div');d.id='kitBox';d.className='kitbox';document.querySelector('.detail-profile').insertAdjacentElement('afterend',d);return d})();b.innerHTML='<b>属性</b> '+EL[p.el]+p.el+'　<small>(火→風→水→火／光⇄闇)</small><br><b>スキル</b> '+p.sn+'：'+KD[p.kit]+'（MP12）<br><b>必殺技</b> '+p.un+'：'+KU[p.kit]+'<br><b>好感度ボイス</b> Lv'+X.affLv(n)+'：「'+VO.skill[tier(n)]+'」'}
+const sc=window.selectCharacter;window.selectCharacter=function(i,c){sc(i,c);kit(rosterCharacters[i].name)};kit(rosterCharacters[0].name);
+// ===== メインストーリー拡張 =====
+const AS=adventureStageStories,AC=adventureClearStories,N='ナレーション';
+const add=(k,l)=>AS[k].lines.push(...l);
+add('meadow-0',[['ノア','星石は人の感情に反応する。スライムが怯えているのは、街の不安が伝わっているからかもしれない。'],['ソラ','じゃあ、笑って近づけばいいんだね！']]);
+add('meadow-1',[['ルカ','足跡が新しい。群れじゃなく、一匹だけが苦しんでる。']]);
+add('meadow-2',[[N,'石碑の光が脈打つたび、星灯の揺れと同じ間隔で地面が震えた。'],['アルノ','ねえ、これって星灯とつながってない？ ボク、嫌な予感がする！']]);
+add('forest-0',[[N,'枝の隙間から、誰かの視線を感じる。木々がざわめき、道が少しずつ形を変えていく。']]);
+add('forest-1',[['リゼ','祭壇の周りの星石、とても悲しい光…。壊すのではなく、癒したいです。']]);
+add('forest-2',[[N,'巨獣の胸に、ひび割れた星石が埋め込まれている。それが苦しみの源だった。'],['カイ','あれを砕けば止まる。……だが、砕き方を間違えれば森ごと崩れるぞ。']]);
+add('ruins-0',[['セツナ','……罠の気配だ。全員、足元を見ろ。']]);
+add('ruins-1',[[N,'封印の核は、まるで心臓のようにゆっくり脈打っている。']]);
+add('ruins-2',[[N,'竜の瞳に、一瞬だけ理性の光が戻る。「たすけて」と、声なき声が聞こえた気がした。'],['アベル','この竜は敵ではない。救うべき、傷ついた守護者です！']]);
+AC['meadow-0']=[[N,'スライムの腹から星石が転がり出て、ふわりと夜空へ溶けた。'],['ソラ','よかった〜！ ばいばい、スライムくん！'],['ノア','……痛みを与えずに済んだな。次へ進もう。']];
+AC['meadow-1']=[[N,'魔狼の瞳から赤い濁りが消え、草原の奥へ静かに去っていった。'],['シオン','きっと、帰る場所があるのですね。'],['セツナ','……行くぞ。まだ終わっていない。']];
+AC['meadow-2'].push(['ノア','石碑に新しい文字が浮かんでいる。「星は、ひとりでは灯らない」……か。'],['カイ','要するに、俺たちが揃ってなきゃ意味がねえってことだな。']);
+AC['forest-0']=[[N,'道を隠していた幻の木々が消え、月光が一本の道を照らした。'],['リッカ','……操っていたのは「誰か」ね。覚えておきましょう。']];
+AC['forest-1']=[[N,'スケルトンは剣を収め、深く一礼して崩れ落ちた。'],['カルロ','……良い最期でした。先輩、ゆっくりお休みを。'],['ユーリ','祭壇の最後の文字が読めます。「星喰いの竜は、星を護るために生まれた」！']];
+AC['forest-2'].push(['シグ','全員無事ですね。……次が最後の戦いになります。覚悟はよろしいですか？'],['ソラ','うん！ みんなと一緒なら、こわくないよ！']);
+AC['ruins-0']=[[N,'門が重い音を立てて開く。奥から、冷たい星の光が流れ出してきた。'],['ネロ','記録通りなら、この先が封印の間だ。']];
+AC['ruins-1']=[[N,'ゴーレムは光の粒となり、封印の核を守る壁が消えた。'],['シオン','核の濁りだけを…そっと、吸い出します。皆さん、力を貸してください。']];
+AC['ruins-2'].push([N,'星灯が、これまでにない強さで街を照らした。人々の歓声が遠くから聞こえてくる。'],['ルミナ','星灯は、みんなの想いで光るんだね。ひとりで頑張らなくて、よかった。'],['ヴォルガ','託そう。この空を、そして星の街を。……ありがとう、小さな星たち。'],[N,'こうして、星明かりの街エトワールに、本当の夜明けが訪れた。']);
+// 導入に仲間の一言を差し込む
+const sA=window.showAdventureEvent;window.showAdventureEvent=function(mode){sA(mode);if(mode==='intro'){const ns=getPartyNames();if(ns.length){adventureEventLines=adventureEventLines.slice();const n=rnd(ns);adventureEventLines.splice(1,0,[n,VO.start[tier(n)]]);renderAdventureEventLine()}}};
+// ===== エンディング =====
+$('eventNext').addEventListener('click',()=>{if(window.__endingPending&&!$('adventureEvent').classList.contains('show')){window.__endingPending=false;ending()}});
+function ending(){const ns=getPartyNames(),best=ns.slice().sort((a,b)=>(X.S().aff[b]||{pt:0}).pt-(X.S().aff[a]||{pt:0}).pt)[0];
+$('endOv').innerHTML='<p style="letter-spacing:.3em;color:#aeb4d0">EPILOGUE</p><h1>星明かりの約束</h1><p>竜の咆哮は静かな光となり、星石は夜空へ還っていった。<br>星灯は、かつてないほど穏やかに、街を照らしている。</p>'+ns.map(n=>'<p><b style="color:#e8d8a8">'+n+'</b>　「'+VO.win[tier(n)]+'」</p>').join('')+(best?'<p style="color:#ffd9a0">そして'+best+'は、あなたの隣でそっと言った。<br>「これからも、ずっと一緒に星を灯していこうね。」</p>':'')+'<p style="color:#aeb4d0">— THE END —<br>クリア：'+adventureClears.length+' / 9 ステージ</p><button class="primary" onclick="document.getElementById(\'endOv\').classList.remove(\'show\')">閉じる</button>';$('endOv').classList.add('show')}
+// ===== ギルド・酒場・街イベント =====
+const GK='etoileGuild_v1';let G={acc:{},done:[],hid:[],ev:{},fest:''};try{G=Object.assign(G,JSON.parse(localStorage.getItem(GK)||'{}'))}catch(e){}
+const gs=()=>{try{localStorage.setItem(GK,JSON.stringify(G))}catch(e){}},inv=(k,n)=>{X.S().inv[k]=X.have(k)+(n||1);X.save()};
+const GQ=[{id:'g1',n:'スライム退治',d:'森のスライムを3回倒す',e:['slime'],k:3,r:[200,2]},{id:'g2',n:'魔狼の毛皮集め',d:'迷いの魔狼を2回倒す',e:['wolf'],k:2,r:[300,3]},{id:'g3',n:'ゴブリン討伐',d:'はぐれゴブリンを2回倒す',e:['goblin'],k:2,r:[350,3]},{id:'g4',n:'墓守の調査',d:'古代のスケルトンを倒す',e:['skeleton'],k:1,r:[500,5],i:'shard'},{id:'g5',n:'巨獣と竜の記録',d:'ゴーレム/竜を合計2回倒す',e:['golem','dragon'],k:2,r:[1000,10],i:'ribbon'},{id:'g6',n:'街の探し物',d:'街の隠しアイテムを2つ見つける',h:1,k:2,r:[400,4],i:'sweets'}];
+function guildWin(en){GQ.forEach(q=>{if(q.e&&q.e.includes(en)&&G.acc[q.id]!==undefined&&!G.done.includes(q.id))G.acc[q.id]++});gs()}
+const prog=q=>q.h?Math.min(q.k,G.hid.length):Math.min(q.k,G.acc[q.id]||0);
+const NE=[{id:'n1',n:'🍺 酒場のマスター',t:'「冒険者さん、星灯の噂を聞いたかい？ 街のあちこちに、星の欠片が隠れてるらしいぜ。」',c:[['噂を詳しく聞く（コイン+200）','情報料をもらった。「街の床を踏んでみな、何か見つかるかもな」',{c:200}],['一杯おごる（-50コイン）','「気前がいいね！」秘蔵の上級回復薬をもらった。',{cost:50,i:'hipotion'}]]},{id:'n2',n:'👧 迷子の少女',t:'「おかあさん、どこ…？ 星のおまつりではぐれちゃったの。」',c:[['一緒に探してあげる','母親と再会！お礼に星のお菓子をもらった。',{i:'sweets',aff:1}],['お菓子をあげる（-星のお菓子）','笑顔になった少女が、星石を2つくれた。',{need:'sweets',s:2}]]},{id:'n3',n:'🧙 旅の老魔導師',t:'「星灯の揺らぎは、千年前にも起きた。……お主ら、竜に会うなら『名前』を呼んでやるのじゃ。」',c:[['話を聞き続ける','古い星の物語を聞いた。覚醒の欠片をもらった。',{i:'shard'}],['お礼に肩をもむ','「気が利くのう」コイン400と、仲間との絆が深まった。',{c:400,aff:1}]]}];
+const FE=[['☄️ 流れ星が降ってきた！ 星石を2個拾った。',{s:2}],['🎆 花火が上がった！ 仲間たちの絆が深まった。',{aff:1}],['🍢 屋台のおじさんが串をくれた。コイン+150。',{c:150}],['🎁 星祭りの福引！ 回復薬を2個もらった。',{i:'potion',n:2}]];
+function pay(o){if(o.cost&&!X.gain&&0);let t='';if(o.c){X.gain(o.c,0)}if(o.s){X.gain(0,o.s)}if(o.i){inv(o.i,o.n||1)}if(o.aff){getPartyNames().forEach(n=>X.addAff(n,10))}return t}
+let gt='q';
+function gRender(){$('gTabs').innerHTML=[['q','📜 依頼'],['n','🍺 酒場の人々'],['f','🎪 街のできごと']].map(t=>'<button class="filter'+(t[0]===gt?' active':'')+'" data-t="'+t[0]+'">'+t[1]+'</button>').join('');let h='';
+if(gt==='q'){const na=Object.keys(G.acc).filter(k=>!G.done.includes(k)).length;h='<div class="g-card">受注中：'+na+' / 3　（バトルに勝利すると進行します）</div>'+GQ.map(q=>{const a=G.acc[q.id]!==undefined,d=G.done.includes(q.id),p=prog(q);return'<div class="g-card"><b>'+q.n+'</b>　<small>'+q.d+'</small><br>進行 '+p+' / '+q.k+'　報酬：◈'+q.r[0]+' ✧'+q.r[1]+(q.i?' ＋'+X.ITEMS[q.i].e+X.ITEMS[q.i].n:'')+'<br>'+(d?'<small>✔ 完了</small>':a?'<button data-r="'+q.id+'"'+(p<q.k?' disabled':'')+'>報告する</button>':'<button data-a="'+q.id+'"'+(na>=3?' disabled':'')+'>受注する</button>')+'</div>'}).join('')}
+else if(gt==='n'){h=NE.map(n=>{const e=G.ev[n.id];return'<div class="g-card"><b>'+n.n+'</b><br>'+n.t+'<br>'+(e!==undefined?'<small>→ '+n.c[e][1]+'</small>':n.c.map((c,i)=>'<button data-n="'+n.id+'" data-i="'+i+'">'+c[0]+'</button>').join(''))+'</div>'}).join('')}
+else{const td=new Date().toDateString();h='<div class="g-card"><b>🎪 星祭り（1日1回）</b><br>夜の広場では、毎日小さなお祭りが開かれる。<br><button data-f="1"'+(G.fest===td?' disabled':'')+'>'+(G.fest===td?'本日は参加済み':'参加する')+'</button></div><div class="g-card"><b>🔎 街の隠しアイテム</b>　'+G.hid.length+' / 4<br><small>ホームタウンの床を歩き回ると、何か落ちているかも。たまに流れ星も降るよ。</small></div>'}
+$('gBody').innerHTML=h}
+$('gTabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){gt=b.dataset.t;gRender()}};
+$('gBody').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+if(d.a){G.acc[d.a]=0;toast('依頼を受注した！')}
+else if(d.r){const q=GQ.find(x=>x.id===d.r);G.done.push(q.id);delete G.acc[q.id];X.gain(q.r[0],q.r[1]);if(q.i)inv(q.i);toast('依頼完了！報酬を受け取った')}
+else if(d.n){const n=NE.find(x=>x.id===d.n),c=n.c[+d.i],o=c[2];if(o.cost&&!(battleCoins>=o.cost)){toast('コインが足りません');return}if(o.need&&!X.have(o.need)){toast('お菓子を持っていません');return}if(o.cost)X.gain(-o.cost,0);if(o.need)inv(o.need,-1);G.ev[n.id]=+d.i;pay(o);toast(c[1])}
+else if(d.f){const f=rnd(FE);G.fest=new Date().toDateString();pay(f[1]);toast(f[0])}
+gs();gRender()};
+const hid={'5,2':['きらめくリボン',{i:'ribbon'}],'2,6':['コイン250枚',{c:250}],'7,5':['上級回復薬',{i:'hipotion'}],'8,1':['覚醒の欠片',{i:'shard'}]};
+X.onStep=(x,y)=>{const k=x+','+y,h=hid[k],m=$('townMsg');if(h&&!G.hid.includes(k)){G.hid.push(k);pay(h[1]);gs();m.innerHTML='✨ 足元に何か落ちている…！ <b>'+h[0]+'</b> を見つけた！（隠しアイテム '+G.hid.length+'/4）'}
+else if(Math.random()<.06&&G.fest!=='s'+new Date().toDateString()){G.fest='s'+new Date().toDateString();X.gain(0,2);gs();m.innerHTML='☄️ 空から流れ星が降ってきた！ 星石を2個拾った！（街限定・1日1回）'}};
+const home=document.querySelector('.quick'),gt2=document.createElement('button');gt2.className='tile';gt2.innerHTML='<span class="ico">🍺</span><strong>ギルド・酒場</strong><span>依頼・会話イベント・街の催し</span>';gt2.onclick=()=>{document.querySelector('.shell').classList.remove('entered');document.querySelectorAll('[id$="Page"]').forEach(p=>p.classList.remove('visible'));$('guildPage').classList.add('visible');gRender();window.scrollTo(0,0)};home.appendChild(gt2);
+})();
+</script>
+
+</body>
 </html>
