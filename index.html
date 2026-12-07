@@ -1171,5 +1171,48 @@ save();
  if(restore)restore.onclick=()=>{try{const p=JSON.parse(decodeURIComponent(escape(atob(document.getElementById('backupCode').value.trim()))));if(!p||(!p.social&&!p.expansion&&!p.extraLife))throw Error('invalid');if(p.social)localStorage.setItem('etoileSocialFeatures_v1',p.social);if(p.expansion)localStorage.setItem('etoileExpansion_v1',p.expansion);if(p.extraLife)localStorage.setItem('etoileExtraLife_v1',p.extraLife);document.getElementById('backupStatus').textContent='全機能のデータを復元したよ。反映のためページを再読み込みしてね。';}catch(e){document.getElementById('backupStatus').textContent='コードを読み取れなかったよ。正しいバックアップコードを貼り付けてね。'}};
 })();
 </script>
+
+<style>
+/* Etoile: summon reveal animation */
+#etoileSummonFx{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,#635da8ee 0,#17152bea 48%,#080a13f5 100%);backdrop-filter:blur(7px)}
+#etoileSummonFx.show{display:flex;animation:etoileFxFade .28s ease-out}
+#etoileSummonFx .fx-card{width:min(520px,calc(100% - 32px));padding:36px 24px;text-align:center;border:1px solid #d8d3ff88;border-radius:24px;background:linear-gradient(145deg,#292746f5,#151a2df5);box-shadow:0 25px 90px #000b;position:relative;overflow:hidden}
+#etoileSummonFx .fx-star{font-size:76px;line-height:1.4;display:block;color:#fff2b8;text-shadow:0 0 14px #fff,0 0 42px #d9c7ff;animation:etoileStarPulse .8s ease-in-out infinite alternate}
+#etoileSummonFx .fx-title{font:700 12px system-ui;letter-spacing:.28em;color:#d5d1ff;margin:8px 0 14px}
+#etoileSummonFx .fx-result{font-size:23px;font-weight:750;min-height:38px;color:#fff3c7;text-shadow:0 0 18px #f6d98b88}
+#etoileSummonFx .fx-hint{font-size:11px;color:#b9bfd4;margin-top:18px}
+#etoileSummonFx .fx-card.rare{border-color:#ffe5a8;box-shadow:0 0 55px #f4d58b66,0 25px 90px #000b}
+@keyframes etoileFxFade{from{opacity:0}to{opacity:1}}
+@keyframes etoileStarPulse{from{transform:scale(.82) rotate(-8deg);opacity:.65}to{transform:scale(1.12) rotate(8deg);opacity:1}}
+</style>
+<div id="etoileSummonFx" aria-live="polite" aria-modal="true" role="dialog"><div class="fx-card"><span class="fx-star">✦</span><div class="fx-title">STAR SUMMON</div><div class="fx-result">星の光が集まっている……</div><div class="fx-hint">召喚結果を確認中</div></div></div>
+<script>
+(function(){
+ const one=document.getElementById('pullOne'),ten=document.getElementById('pullTen'),fx=document.getElementById('etoileSummonFx');
+ if(!one||!ten||!fx)return;
+ const card=fx.querySelector('.fx-card'),result=fx.querySelector('.fx-result'),hint=fx.querySelector('.fx-hint');
+ let busy=false;
+ function wait(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
+ async function reveal(original,count){
+   if(busy)return;busy=true;
+   fx.classList.add('show');card.classList.remove('rare');result.textContent='星の光が集まっている……';hint.textContent='召喚の儀式を開始します';
+   await wait(650);
+   original.call(this);
+   const history=document.getElementById('gachaHistory');
+   const lines=(history?.innerText||'').split('\n').filter(Boolean);
+   const rare=lines.some(v=>v.includes('★3'));
+   card.classList.toggle('rare',rare);
+   result.textContent=rare?'✧ レアキャラクター出現！ ✧':'星の欠片を獲得！';
+   hint.textContent=lines.slice(0,count).join('　／　')||'召喚結果を確認してね';
+   await wait(1900);
+   fx.classList.remove('show');busy=false;
+ }
+ const oldOne=one.onclick,oldTen=ten.onclick;
+ one.onclick=function(){return reveal.call(this,oldOne,1)};
+ ten.onclick=function(){return reveal.call(this,oldTen,10)};
+ fx.addEventListener('click',e=>{if(e.target===fx&&!busy)fx.classList.remove('show')});
+})();
+</script>
+
 </body>
 </html>
