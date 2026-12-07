@@ -1214,5 +1214,225 @@ save();
 })();
 </script>
 
+
+<style id="etoile-expansion-pack-style">
+#etoileExpansionHub{position:fixed;right:18px;bottom:18px;z-index:99990;font-family:inherit;color:#f3f2ff}
+#etoileExpansionOpen{border:1px solid #aaa3ef;background:linear-gradient(135deg,#7666c9,#39345f);color:white;border-radius:999px;padding:13px 18px;font-weight:800;box-shadow:0 8px 30px #0008;cursor:pointer}
+#etoileExpansionPanel{display:none;position:fixed;inset:3vh 3vw;max-width:1100px;margin:auto;overflow:auto;background:linear-gradient(145deg,#202943,#101522);border:1px solid #7c79b4;border-radius:20px;padding:22px;box-shadow:0 20px 100px #000d}
+#etoileExpansionPanel.open{display:block}
+#etoileExpansionPanel h2{margin:0 0 8px;font-size:25px}
+#etoileExpansionPanel .ex-sub{color:#bfc5df;font-size:12px;margin-bottom:16px}
+#etoileExpansionPanel .ex-close{float:right;border:1px solid #626b8a;background:#29334b;color:#fff;border-radius:9px;padding:8px 12px;cursor:pointer}
+#etoileExpansionPanel .ex-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:16px 0}
+#etoileExpansionPanel button,#etoileExpansionPanel select,#etoileExpansionPanel input{font:inherit}
+#etoileExpansionPanel .ex-tab,#etoileExpansionPanel .ex-action{border:1px solid #586487;background:#29334b;color:#f2f1ff;border-radius:10px;padding:9px 12px;cursor:pointer}
+#etoileExpansionPanel .ex-tab.active{background:#c8c3ff;color:#24213d;border-color:#e1dcff;font-weight:800}
+#etoileExpansionPanel .ex-action{background:#6357a7;border-color:#aaa0ef;margin:5px 5px 5px 0}
+#etoileExpansionPanel .ex-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+#etoileExpansionPanel .ex-card{background:#252e45;border:1px solid #414d6d;border-radius:13px;padding:14px}
+#etoileExpansionPanel .ex-card h3{font-size:15px;margin:0 0 8px}
+#etoileExpansionPanel .ex-card p,#etoileExpansionPanel .ex-card li{font-size:12px;line-height:1.7;color:#d1d6eb}
+#etoileExpansionPanel .ex-stat{font-size:23px;font-weight:800;color:#e6dcff}
+#etoileExpansionPanel .ex-muted{color:#aeb8d4;font-size:11px}
+#etoileExpansionPanel .ex-progress{height:8px;background:#121a2b;border-radius:10px;overflow:hidden;margin:8px 0}
+#etoileExpansionPanel .ex-progress span{display:block;height:100%;background:linear-gradient(90deg,#8f83ed,#e7c5ff)}
+#etoileExpansionPanel .ex-log{min-height:24px;color:#f0dfa5;font-size:12px;margin-top:9px}
+@media(max-width:600px){#etoileExpansionPanel{inset:1vh 2vw;padding:14px}#etoileExpansionHub{right:10px;bottom:10px}}
+</style>
+<div id="etoileExpansionHub">
+ <button id="etoileExpansionOpen" type="button">✦ 新コンテンツ</button>
+ <section id="etoileExpansionPanel" aria-label="追加コンテンツ">
+  <button class="ex-close" id="etoileExpansionClose" type="button">閉じる ✕</button>
+  <h2>✦ Etoile 新コンテンツ</h2>
+  <div class="ex-sub">ギルド・イベント・生活・協力バトルなど、10種類の新しい遊びを追加！進行状況はこのブラウザに保存されます。</div>
+  <nav class="ex-tabs" id="etoileExTabs">
+   <button class="ex-tab active" data-tab="guild">ギルド</button><button class="ex-tab" data-tab="event">イベント</button>
+   <button class="ex-tab" data-tab="awakening">進化・覚醒</button><button class="ex-tab" data-tab="room">マイルーム</button>
+   <button class="ex-tab" data-tab="costume">着せ替え</button><button class="ex-tab" data-tab="mini">ミニゲーム</button>
+   <button class="ex-tab" data-tab="raid">レイド</button><button class="ex-tab" data-tab="bond">個別ストーリー</button>
+   <button class="ex-tab" data-tab="login">ログイン報酬</button><button class="ex-tab" data-tab="bestiary">モンスター図鑑</button>
+  </nav>
+  <div id="etoileExContent"></div>
+ </section>
+</div>
+<script id="etoile-expansion-pack">
+(function(){
+ const KEY='etoileExpansionPack_v1';
+ const $=id=>document.getElementById(id);
+ const fresh=()=>({guild:null,guildLevel:1,guildXp:0,guildMission:0,eventClaims:[],awakening:{},room:[],costumes:[],fish:0,raidDamage:0,raidClaims:0,bond:{},loginDay:'',loginStreak:0,loginClaims:0,monsters:[],coins:0});
+ let d;try{d=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){d=fresh()}
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};
+ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const names=['星詠みのセレネ','暁の騎士ルーク','森の精霊リリア','蒼月の魔導士ミラ','白翼の healer','紅蓮の剣士アリア'];
+ const monsters=['森のスライム','迷いの魔狼','はぐれゴブリン','古代のスケルトン','岩山のゴーレム','暴走竜ヴォルガ'];
+ let tab='guild';
+ function card(title,body){return '<div class="ex-card"><h3>'+title+'</h3>'+body+'</div>'}
+ function action(label,fn){return '<button type="button" class="ex-action" data-act="'+fn+'">'+label+'</button>'}
+ function render(){
+  document.querySelectorAll('#etoileExTabs .ex-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  let html='';
+  if(tab==='guild'){
+   html='<div class="ex-grid">'+card('ギルドに参加','<p>ギルド名を決めて、自分のギルドを設立しよう。ギルドレベルが上がると報酬が増えるよ。</p>'+(d.guild?'<div class="ex-stat">'+esc(d.guild)+'</div><p>ギルド Lv.'+d.guildLevel+' / 貢献EXP '+d.guildXp+'</p>': '<input id="exGuildName" maxlength="16" placeholder="ギルド名" style="width:100%;padding:9px;border-radius:8px;background:#151e30;color:white;border:1px solid #65708d">'+action('ギルドを設立','guildCreate')))+card('ギルドミッション','<p>冒険で力を示そう！この端末内でミッションを達成できます。</p><div class="ex-stat">'+d.guildMission+' / 3</div><div class="ex-progress"><span style="width:'+(d.guildMission/3*100)+'%"></span></div>'+action('ミッションを1回進める','guildMission')+action('ギルド報酬を受け取る','guildReward'))+'</div>';
+  }else if(tab==='event'){
+   html='<div class="ex-grid">'+card('星祭りイベント','<p>星降る夜の期間限定ストーリー。イベントクエストを進めて限定コインを集めよう。</p><div class="ex-stat">'+d.eventClaims.length+' / 3 ミッション</div><div class="ex-progress"><span style="width:'+(d.eventClaims.length/3*100)+'%"></span></div>'+[1,2,3].map(n=>action('イベント '+n+' をクリア','event'+n)).join('')+'<p class="ex-muted">※現在は常設のイベント体験版です。開催期間やオンライン配信はありません。</p>')+card('イベント交換所','<p>イベント達成報酬：星石・強化素材・限定称号。</p>'+action('イベント報酬を交換','eventReward'))+'</div>';
+  }else if(tab==='awakening'){
+   html='<div class="ex-grid">'+names.map((n,i)=>{let v=d.awakening[n]||0;return card(esc(n),'<p>覚醒段階：'+v+' / 3</p><div class="ex-progress"><span style="width:'+(v/3*100)+'%"></span></div><p>覚醒するとHP・攻撃力・防御力が上昇。</p>'+action('素材を使って覚醒','awaken'+i))}).join('')+'</div>';
+  }else if(tab==='room'){
+   const furn=['星空のベッド','月光ランプ','ふわふわソファ','星屑の本棚','天体観測望遠鏡'];
+   html='<div class="ex-grid">'+card('自分だけの部屋','<p>家具を集めてホームを飾ろう。設置した家具は保存されます。</p><div class="ex-stat">'+d.room.length+' / 5 家具</div>'+furn.map((f,i)=>action((d.room.includes(f)?'✓ ':'＋ ')+f,'furniture'+i)).join(''))+card('キャラを招待','<p>お気に入りの仲間を部屋に招待。招待すると交流ポイントを獲得！</p>'+names.map((n,i)=>action(n,'invite'+i)).join(''))+'</div>';
+  }else if(tab==='costume'){
+   const outfits=['星空ドレス','冒険者制服','春の花祭り衣装','月夜のパジャマ','祝祭の礼装'];
+   html='<div class="ex-grid">'+outfits.map((o,i)=>card(o,'<p>衣装コレクション。入手した衣装は着せ替え画面で選択できます。</p>'+(d.costumes.includes(o)?'<div class="ex-stat">所持中 ✓</div>':action('衣装を解放','costume'+i)))).join('')+'</div>';
+  }else if(tab==='mini'){
+   html='<div class="ex-grid">'+card('星の湖で釣り','<p>釣りに挑戦！ボタンを押すたびに魚影を探します。5回成功でレア魚を獲得。</p><div class="ex-stat">🎣 '+d.fish+' 匹</div>'+action('釣り竿を投げる','fish'))+card('料理チャレンジ','<p>集めた食材で料理を作ろう。料理は冒険前の応援アイテム！</p>'+action('星屑オムレツを作る','cook'))+'</div>';
+  }else if(tab==='raid'){
+   const hp=Math.max(0,10000-d.raidDamage);
+   html='<div class="ex-grid">'+card('星喰い竜・レイドボス','<p>みんなで挑む想定の大型ボス。現在はソロ練習用のローカルレイドです。</p><div class="ex-stat">残りHP '+hp.toLocaleString()+'</div><div class="ex-progress"><span style="width:'+(hp/10000*100)+'%"></span></div><p>累計ダメージ：'+d.raidDamage.toLocaleString()+'</p>'+action('レイドに挑戦（攻撃）','raidAttack')+action('討伐報酬を受け取る','raidReward'))+card('レイド記録','<p>討伐報酬はボスHPを0にすると受け取れます。再挑戦で次の周回へ。</p><div class="ex-stat">'+d.raidClaims+' 回討伐</div>')+'</div>';
+  }else if(tab==='bond'){
+   html='<div class="ex-grid">'+names.map((n,i)=>{let v=d.bond[n]||0;return card(esc(n),'<p>交流レベル：'+v+' / 5</p><div class="ex-progress"><span style="width:'+(v/5*100)+'%"></span></div>'+action('会話する','bond'+i)+action('個別ストーリーを読む','bondStory'+i))}).join('')+'</div>';
+  }else if(tab==='login'){
+   html='<div class="ex-grid">'+card('毎日のログインボーナス','<p>毎日1回、星石と育成素材を受け取れます。</p><div class="ex-stat">連続 '+d.loginStreak+' 日</div><p>受取済み：'+(d.loginDay===new Date().toDateString()?'今日':'まだ')+'</p>'+action('今日の報酬を受け取る','loginClaim'))+card('累計ログイン','<p>累計受取回数：'+d.loginClaims+' 回</p><p>連続ログインはこのブラウザの日付で判定します。</p>')+'</div>';
+  }else if(tab==='bestiary'){
+   html='<div class="ex-grid">'+monsters.map((m,i)=>card(esc(m),'<p>属性：'+['水','風','土','闇','土','火'][i]+' / 危険度：'+(i+1)+'</p><p>討伐記録：'+(d.monsters.includes(m)?'登録済み ✓':'未登録')+'</p>'+(d.monsters.includes(m)?'':action('討伐して図鑑に登録','monster'+i)))).join('')+'</div>';
+  }
+  $('etoileExContent').innerHTML=html;
+ }
+ function say(msg){let old=$('etoileExNotice');if(!old){old=document.createElement('div');old.id='etoileExNotice';old.className='ex-log';$('etoileExContent').appendChild(old)}old.textContent=msg}
+ function run(a){
+  if(a==='guildCreate'){let n=($('exGuildName')?.value||'').trim();if(!n)return say('ギルド名を入力してね。');d.guild=n;save();render();return say('「'+n+'」を設立した！')}
+  if(a==='guildMission'){d.guildMission=Math.min(3,d.guildMission+1);d.guildXp+=10;if(d.guildXp>=30){d.guildLevel++;d.guildXp-=30}save();render();return say('ギルドに貢献した！')}
+  if(a==='guildReward'){if(d.guildMission<3)return say('ミッションを3回達成すると受け取れるよ。');d.guildMission=0;d.coins+=100;save();render();return say('ギルド報酬：コイン100枚！')}
+  if(a.startsWith('event')&&/^event[123]$/.test(a)){let n=+a.slice(5);if(!d.eventClaims.includes(n)){d.eventClaims.push(n);d.coins+=30}save();render();return say('イベントミッション達成！')}
+  if(a==='eventReward'){if(d.eventClaims.length<3)return say('イベントミッションを3つ達成しよう。');d.coins+=150;d.eventClaims=[];save();render();return say('星石と限定素材を獲得！（コイン+150）')}
+  if(a.startsWith('awaken')){let n=names[+a.slice(7)],v=d.awakening[n]||0;if(v>=3)return say('このキャラは最大覚醒だよ。');if(d.coins<50)return say('覚醒素材が足りないよ。ミッションや報酬でコインを集めよう。');d.coins-=50;d.awakening[n]=v+1;save();render();return say(n+'が覚醒した！')}
+  if(a.startsWith('furniture')){let n=['星空のベッド','月光ランプ','ふわふわソファ','星屑の本棚','天体観測望遠鏡'][+a.slice(9)];if(!d.room.includes(n))d.room.push(n);save();render();return say(n+'を部屋に配置した！')}
+  if(a.startsWith('invite')){let n=names[+a.slice(6)];d.bond[n]=Math.min(5,(d.bond[n]||0)+1);save();render();return say(n+'が遊びに来た！交流レベルアップ。')}
+  if(a.startsWith('costume')){let n=['星空ドレス','冒険者制服','春の花祭り衣装','月夜のパジャマ','祝祭の礼装'][+a.slice(7)];if(!d.costumes.includes(n))d.costumes.push(n);save();render();return say(n+'をコレクションに追加！')}
+  if(a==='fish'){d.fish++;d.coins+=5;save();render();return say(d.fish%5===0?'大物を釣り上げた！':'魚が釣れた！コイン+5')}
+  if(a==='cook'){if(d.coins<10)return say('料理素材が足りないよ。');d.coins-=10;save();return say('星屑オムレツ完成！次の冒険へのお守りだ。')}
+  if(a==='raidAttack'){let dmg=500+Math.floor(Math.random()*1001);d.raidDamage=Math.min(10000,d.raidDamage+dmg);save();render();return say('星喰い竜に'+dmg+'ダメージ！')}
+  if(a==='raidReward'){if(d.raidDamage<10000)return say('ボスのHPを0にしてから報酬を受け取ろう。');d.raidClaims++;d.coins+=200;d.raidDamage=0;save();render();return say('レイド討伐！報酬コイン+200')}
+  if(a.startsWith('bondStory')){let n=names[+a.slice(9)],v=d.bond[n]||0;return say(v>=3?n+'「君と過ごした時間は、私の大切な宝物だよ。」特別な思い出が増えた。':n+'「もっと一緒に冒険したいな。会話を重ねて仲良くなろう！」')}
+  if(a.startsWith('bond')){let n=names[+a.slice(4)];d.bond[n]=Math.min(5,(d.bond[n]||0)+1);save();render();return say(n+'と会話した。好感度アップ！')}
+  if(a==='loginClaim'){let today=new Date().toDateString();if(d.loginDay===today)return say('今日のログイン報酬は受取済みだよ。');let y=new Date();y.setDate(y.getDate()-1);d.loginStreak=d.loginDay===y.toDateString()?d.loginStreak+1:1;d.loginDay=today;d.loginClaims++;d.coins+=50;save();render();return say('ログイン報酬：コイン50枚！連続ログイン '+d.loginStreak+' 日')}
+  if(a.startsWith('monster')){let n=monsters[+a.slice(7)];if(!d.monsters.includes(n))d.monsters.push(n);save();render();return say(n+'をモンスター図鑑に登録した！')}
+ }
+ $('etoileExpansionOpen').addEventListener('click',()=>{$('etoileExpansionPanel').classList.add('open');render()});
+ $('etoileExpansionClose').addEventListener('click',()=>$('etoileExpansionPanel').classList.remove('open'));
+ $('etoileExTabs').addEventListener('click',e=>{let b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;render()}});
+ $('etoileExContent').addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)run(b.dataset.act)});
+})();
+</script>
+
+
+<style id="etoile-expansion-pack-style">
+#etoileExpansionHub{position:fixed;right:18px;bottom:18px;z-index:99990;font-family:inherit;color:#f3f2ff}
+#etoileExpansionOpen{border:1px solid #aaa3ef;background:linear-gradient(135deg,#7666c9,#39345f);color:white;border-radius:999px;padding:13px 18px;font-weight:800;box-shadow:0 8px 30px #0008;cursor:pointer}
+#etoileExpansionPanel{display:none;position:fixed;inset:3vh 3vw;max-width:1100px;margin:auto;overflow:auto;background:linear-gradient(145deg,#202943,#101522);border:1px solid #7c79b4;border-radius:20px;padding:22px;box-shadow:0 20px 100px #000d}
+#etoileExpansionPanel.open{display:block}
+#etoileExpansionPanel h2{margin:0 0 8px;font-size:25px}
+#etoileExpansionPanel .ex-sub{color:#bfc5df;font-size:12px;margin-bottom:16px}
+#etoileExpansionPanel .ex-close{float:right;border:1px solid #626b8a;background:#29334b;color:#fff;border-radius:9px;padding:8px 12px;cursor:pointer}
+#etoileExpansionPanel .ex-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:16px 0}
+#etoileExpansionPanel button,#etoileExpansionPanel select,#etoileExpansionPanel input{font:inherit}
+#etoileExpansionPanel .ex-tab,#etoileExpansionPanel .ex-action{border:1px solid #586487;background:#29334b;color:#f2f1ff;border-radius:10px;padding:9px 12px;cursor:pointer}
+#etoileExpansionPanel .ex-tab.active{background:#c8c3ff;color:#24213d;border-color:#e1dcff;font-weight:800}
+#etoileExpansionPanel .ex-action{background:#6357a7;border-color:#aaa0ef;margin:5px 5px 5px 0}
+#etoileExpansionPanel .ex-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+#etoileExpansionPanel .ex-card{background:#252e45;border:1px solid #414d6d;border-radius:13px;padding:14px}
+#etoileExpansionPanel .ex-card h3{font-size:15px;margin:0 0 8px}
+#etoileExpansionPanel .ex-card p,#etoileExpansionPanel .ex-card li{font-size:12px;line-height:1.7;color:#d1d6eb}
+#etoileExpansionPanel .ex-stat{font-size:23px;font-weight:800;color:#e6dcff}
+#etoileExpansionPanel .ex-muted{color:#aeb8d4;font-size:11px}
+#etoileExpansionPanel .ex-progress{height:8px;background:#121a2b;border-radius:10px;overflow:hidden;margin:8px 0}
+#etoileExpansionPanel .ex-progress span{display:block;height:100%;background:linear-gradient(90deg,#8f83ed,#e7c5ff)}
+#etoileExpansionPanel .ex-log{min-height:24px;color:#f0dfa5;font-size:12px;margin-top:9px}
+@media(max-width:600px){#etoileExpansionPanel{inset:1vh 2vw;padding:14px}#etoileExpansionHub{right:10px;bottom:10px}}
+</style>
+<div id="etoileExpansionHub">
+ <button id="etoileExpansionOpen" type="button">✦ 新コンテンツ</button>
+ <section id="etoileExpansionPanel" aria-label="追加コンテンツ">
+  <button class="ex-close" id="etoileExpansionClose" type="button">閉じる ✕</button>
+  <h2>✦ Etoile 新コンテンツ</h2>
+  <div class="ex-sub">ギルド・イベント・生活・協力バトルなど、10種類の新しい遊びを追加！進行状況はこのブラウザに保存されます。</div>
+  <nav class="ex-tabs" id="etoileExTabs">
+   <button class="ex-tab active" data-tab="guild">ギルド</button><button class="ex-tab" data-tab="event">イベント</button>
+   <button class="ex-tab" data-tab="awakening">進化・覚醒</button><button class="ex-tab" data-tab="room">マイルーム</button>
+   <button class="ex-tab" data-tab="costume">着せ替え</button><button class="ex-tab" data-tab="mini">ミニゲーム</button>
+   <button class="ex-tab" data-tab="raid">レイド</button><button class="ex-tab" data-tab="bond">個別ストーリー</button>
+   <button class="ex-tab" data-tab="login">ログイン報酬</button><button class="ex-tab" data-tab="bestiary">モンスター図鑑</button>
+  </nav>
+  <div id="etoileExContent"></div>
+ </section>
+</div>
+<script id="etoile-expansion-pack">
+(function(){
+ const KEY='etoileExpansionPack_v1';
+ const $=id=>document.getElementById(id);
+ const fresh=()=>({guild:null,guildLevel:1,guildXp:0,guildMission:0,eventClaims:[],awakening:{},room:[],costumes:[],fish:0,raidDamage:0,raidClaims:0,bond:{},loginDay:'',loginStreak:0,loginClaims:0,monsters:[],coins:0});
+ let d;try{d=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){d=fresh()}
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};
+ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const names=['星詠みのセレネ','暁の騎士ルーク','森の精霊リリア','蒼月の魔導士ミラ','白翼の healer','紅蓮の剣士アリア'];
+ const monsters=['森のスライム','迷いの魔狼','はぐれゴブリン','古代のスケルトン','岩山のゴーレム','暴走竜ヴォルガ'];
+ let tab='guild';
+ function card(title,body){return '<div class="ex-card"><h3>'+title+'</h3>'+body+'</div>'}
+ function action(label,fn){return '<button type="button" class="ex-action" data-act="'+fn+'">'+label+'</button>'}
+ function render(){
+  document.querySelectorAll('#etoileExTabs .ex-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  let html='';
+  if(tab==='guild'){
+   html='<div class="ex-grid">'+card('ギルドに参加','<p>ギルド名を決めて、自分のギルドを設立しよう。ギルドレベルが上がると報酬が増えるよ。</p>'+(d.guild?'<div class="ex-stat">'+esc(d.guild)+'</div><p>ギルド Lv.'+d.guildLevel+' / 貢献EXP '+d.guildXp+'</p>': '<input id="exGuildName" maxlength="16" placeholder="ギルド名" style="width:100%;padding:9px;border-radius:8px;background:#151e30;color:white;border:1px solid #65708d">'+action('ギルドを設立','guildCreate')))+card('ギルドミッション','<p>冒険で力を示そう！この端末内でミッションを達成できます。</p><div class="ex-stat">'+d.guildMission+' / 3</div><div class="ex-progress"><span style="width:'+(d.guildMission/3*100)+'%"></span></div>'+action('ミッションを1回進める','guildMission')+action('ギルド報酬を受け取る','guildReward'))+'</div>';
+  }else if(tab==='event'){
+   html='<div class="ex-grid">'+card('星祭りイベント','<p>星降る夜の期間限定ストーリー。イベントクエストを進めて限定コインを集めよう。</p><div class="ex-stat">'+d.eventClaims.length+' / 3 ミッション</div><div class="ex-progress"><span style="width:'+(d.eventClaims.length/3*100)+'%"></span></div>'+[1,2,3].map(n=>action('イベント '+n+' をクリア','event'+n)).join('')+'<p class="ex-muted">※現在は常設のイベント体験版です。開催期間やオンライン配信はありません。</p>')+card('イベント交換所','<p>イベント達成報酬：星石・強化素材・限定称号。</p>'+action('イベント報酬を交換','eventReward'))+'</div>';
+  }else if(tab==='awakening'){
+   html='<div class="ex-grid">'+names.map((n,i)=>{let v=d.awakening[n]||0;return card(esc(n),'<p>覚醒段階：'+v+' / 3</p><div class="ex-progress"><span style="width:'+(v/3*100)+'%"></span></div><p>覚醒するとHP・攻撃力・防御力が上昇。</p>'+action('素材を使って覚醒','awaken'+i))}).join('')+'</div>';
+  }else if(tab==='room'){
+   const furn=['星空のベッド','月光ランプ','ふわふわソファ','星屑の本棚','天体観測望遠鏡'];
+   html='<div class="ex-grid">'+card('自分だけの部屋','<p>家具を集めてホームを飾ろう。設置した家具は保存されます。</p><div class="ex-stat">'+d.room.length+' / 5 家具</div>'+furn.map((f,i)=>action((d.room.includes(f)?'✓ ':'＋ ')+f,'furniture'+i)).join(''))+card('キャラを招待','<p>お気に入りの仲間を部屋に招待。招待すると交流ポイントを獲得！</p>'+names.map((n,i)=>action(n,'invite'+i)).join(''))+'</div>';
+  }else if(tab==='costume'){
+   const outfits=['星空ドレス','冒険者制服','春の花祭り衣装','月夜のパジャマ','祝祭の礼装'];
+   html='<div class="ex-grid">'+outfits.map((o,i)=>card(o,'<p>衣装コレクション。入手した衣装は着せ替え画面で選択できます。</p>'+(d.costumes.includes(o)?'<div class="ex-stat">所持中 ✓</div>':action('衣装を解放','costume'+i)))).join('')+'</div>';
+  }else if(tab==='mini'){
+   html='<div class="ex-grid">'+card('星の湖で釣り','<p>釣りに挑戦！ボタンを押すたびに魚影を探します。5回成功でレア魚を獲得。</p><div class="ex-stat">🎣 '+d.fish+' 匹</div>'+action('釣り竿を投げる','fish'))+card('料理チャレンジ','<p>集めた食材で料理を作ろう。料理は冒険前の応援アイテム！</p>'+action('星屑オムレツを作る','cook'))+'</div>';
+  }else if(tab==='raid'){
+   const hp=Math.max(0,10000-d.raidDamage);
+   html='<div class="ex-grid">'+card('星喰い竜・レイドボス','<p>みんなで挑む想定の大型ボス。現在はソロ練習用のローカルレイドです。</p><div class="ex-stat">残りHP '+hp.toLocaleString()+'</div><div class="ex-progress"><span style="width:'+(hp/10000*100)+'%"></span></div><p>累計ダメージ：'+d.raidDamage.toLocaleString()+'</p>'+action('レイドに挑戦（攻撃）','raidAttack')+action('討伐報酬を受け取る','raidReward'))+card('レイド記録','<p>討伐報酬はボスHPを0にすると受け取れます。再挑戦で次の周回へ。</p><div class="ex-stat">'+d.raidClaims+' 回討伐</div>')+'</div>';
+  }else if(tab==='bond'){
+   html='<div class="ex-grid">'+names.map((n,i)=>{let v=d.bond[n]||0;return card(esc(n),'<p>交流レベル：'+v+' / 5</p><div class="ex-progress"><span style="width:'+(v/5*100)+'%"></span></div>'+action('会話する','bond'+i)+action('個別ストーリーを読む','bondStory'+i))}).join('')+'</div>';
+  }else if(tab==='login'){
+   html='<div class="ex-grid">'+card('毎日のログインボーナス','<p>毎日1回、星石と育成素材を受け取れます。</p><div class="ex-stat">連続 '+d.loginStreak+' 日</div><p>受取済み：'+(d.loginDay===new Date().toDateString()?'今日':'まだ')+'</p>'+action('今日の報酬を受け取る','loginClaim'))+card('累計ログイン','<p>累計受取回数：'+d.loginClaims+' 回</p><p>連続ログインはこのブラウザの日付で判定します。</p>')+'</div>';
+  }else if(tab==='bestiary'){
+   html='<div class="ex-grid">'+monsters.map((m,i)=>card(esc(m),'<p>属性：'+['水','風','土','闇','土','火'][i]+' / 危険度：'+(i+1)+'</p><p>討伐記録：'+(d.monsters.includes(m)?'登録済み ✓':'未登録')+'</p>'+(d.monsters.includes(m)?'':action('討伐して図鑑に登録','monster'+i)))).join('')+'</div>';
+  }
+  $('etoileExContent').innerHTML=html;
+ }
+ function say(msg){let old=$('etoileExNotice');if(!old){old=document.createElement('div');old.id='etoileExNotice';old.className='ex-log';$('etoileExContent').appendChild(old)}old.textContent=msg}
+ function run(a){
+  if(a==='guildCreate'){let n=($('exGuildName')?.value||'').trim();if(!n)return say('ギルド名を入力してね。');d.guild=n;save();render();return say('「'+n+'」を設立した！')}
+  if(a==='guildMission'){d.guildMission=Math.min(3,d.guildMission+1);d.guildXp+=10;if(d.guildXp>=30){d.guildLevel++;d.guildXp-=30}save();render();return say('ギルドに貢献した！')}
+  if(a==='guildReward'){if(d.guildMission<3)return say('ミッションを3回達成すると受け取れるよ。');d.guildMission=0;d.coins+=100;save();render();return say('ギルド報酬：コイン100枚！')}
+  if(a.startsWith('event')&&/^event[123]$/.test(a)){let n=+a.slice(5);if(!d.eventClaims.includes(n)){d.eventClaims.push(n);d.coins+=30}save();render();return say('イベントミッション達成！')}
+  if(a==='eventReward'){if(d.eventClaims.length<3)return say('イベントミッションを3つ達成しよう。');d.coins+=150;d.eventClaims=[];save();render();return say('星石と限定素材を獲得！（コイン+150）')}
+  if(a.startsWith('awaken')){let n=names[+a.slice(7)],v=d.awakening[n]||0;if(v>=3)return say('このキャラは最大覚醒だよ。');if(d.coins<50)return say('覚醒素材が足りないよ。ミッションや報酬でコインを集めよう。');d.coins-=50;d.awakening[n]=v+1;save();render();return say(n+'が覚醒した！')}
+  if(a.startsWith('furniture')){let n=['星空のベッド','月光ランプ','ふわふわソファ','星屑の本棚','天体観測望遠鏡'][+a.slice(9)];if(!d.room.includes(n))d.room.push(n);save();render();return say(n+'を部屋に配置した！')}
+  if(a.startsWith('invite')){let n=names[+a.slice(6)];d.bond[n]=Math.min(5,(d.bond[n]||0)+1);save();render();return say(n+'が遊びに来た！交流レベルアップ。')}
+  if(a.startsWith('costume')){let n=['星空ドレス','冒険者制服','春の花祭り衣装','月夜のパジャマ','祝祭の礼装'][+a.slice(7)];if(!d.costumes.includes(n))d.costumes.push(n);save();render();return say(n+'をコレクションに追加！')}
+  if(a==='fish'){d.fish++;d.coins+=5;save();render();return say(d.fish%5===0?'大物を釣り上げた！':'魚が釣れた！コイン+5')}
+  if(a==='cook'){if(d.coins<10)return say('料理素材が足りないよ。');d.coins-=10;save();return say('星屑オムレツ完成！次の冒険へのお守りだ。')}
+  if(a==='raidAttack'){let dmg=500+Math.floor(Math.random()*1001);d.raidDamage=Math.min(10000,d.raidDamage+dmg);save();render();return say('星喰い竜に'+dmg+'ダメージ！')}
+  if(a==='raidReward'){if(d.raidDamage<10000)return say('ボスのHPを0にしてから報酬を受け取ろう。');d.raidClaims++;d.coins+=200;d.raidDamage=0;save();render();return say('レイド討伐！報酬コイン+200')}
+  if(a.startsWith('bondStory')){let n=names[+a.slice(9)],v=d.bond[n]||0;return say(v>=3?n+'「君と過ごした時間は、私の大切な宝物だよ。」特別な思い出が増えた。':n+'「もっと一緒に冒険したいな。会話を重ねて仲良くなろう！」')}
+  if(a.startsWith('bond')){let n=names[+a.slice(4)];d.bond[n]=Math.min(5,(d.bond[n]||0)+1);save();render();return say(n+'と会話した。好感度アップ！')}
+  if(a==='loginClaim'){let today=new Date().toDateString();if(d.loginDay===today)return say('今日のログイン報酬は受取済みだよ。');let y=new Date();y.setDate(y.getDate()-1);d.loginStreak=d.loginDay===y.toDateString()?d.loginStreak+1:1;d.loginDay=today;d.loginClaims++;d.coins+=50;save();render();return say('ログイン報酬：コイン50枚！連続ログイン '+d.loginStreak+' 日')}
+  if(a.startsWith('monster')){let n=monsters[+a.slice(7)];if(!d.monsters.includes(n))d.monsters.push(n);save();render();return say(n+'をモンスター図鑑に登録した！')}
+ }
+ $('etoileExpansionOpen').addEventListener('click',()=>{$('etoileExpansionPanel').classList.add('open');render()});
+ $('etoileExpansionClose').addEventListener('click',()=>$('etoileExpansionPanel').classList.remove('open'));
+ $('etoileExTabs').addEventListener('click',e=>{let b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;render()}});
+ $('etoileExContent').addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)run(b.dataset.act)});
+})();
+</script>
+
 </body>
 </html>
